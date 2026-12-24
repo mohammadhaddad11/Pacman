@@ -56,3 +56,7 @@ The [asset backlog](docs/missing_assets.md) now includes per-object directions, 
 ## Moss Court replacement-art review
 
 The two new test sheets are applied in the isolated prototype. Both versions are playable. See the [matched comparison](prototypes/visual_target/comparison.png) and [updated asset audit](prototypes/visual_target/ASSET_AUDIT.md). Eight turns use the four supplied elbow orientations. The original frame matched the saved checkpoint pixel for pixel. Geometry, alpha and pose-anchor checks passed. The full suite passed 56 tests, Mypy passed on 35 files and prototype Flake8 passed. Repository Flake8 still reports the pre-existing line-length error at scripts/bake_geometry.py:26. M4 remains paused for visual approval.
+
+## Moss Court floor and foliage review
+
+The isolated prototype now renders supplied flagstones and foliage with the approved-for-testing wall and brute kit. See the [updated scene](prototypes/visual_target/scenery/moss-court.png) and [separate player camera study](prototypes/visual_target/scenery/player-study.png). Four master tiles passed all pairwise seam checks on both axes at master and display resolution. All 16 vegetation anchors are on blocked ground. Wall continuity passed, and both previous prototype frames still reproduce exactly. The suite passed 56 tests; Mypy passed on 36 files and prototype Flake8 passed. Repository Flake8 retains the prior E501 at scripts/bake_geometry.py:26. M4 remains paused for visual approval.

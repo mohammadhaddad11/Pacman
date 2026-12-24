@@ -13,7 +13,7 @@ def verify_walls(court: Court) -> None:
         if key not in ("NE", "NW", "SE", "SW") and not key.startswith(
                 ("east_", "south_")):
             continue
-        alpha = Image.open(court.directory / (key+".png")).getchannel("A")
+        alpha = Image.open(HERE / "replacement" / (key+".png")).getchannel("A")
         left = x-alpha.width//2
         coverage.paste(255, (left, y-alpha.height, left+alpha.width, y), alpha)
     for horizontal, segments in ((True, H), (False, V)):
@@ -35,7 +35,7 @@ def main() -> None:
         font = ImageFont.truetype("arial.ttf", 22)
         pose = Pose()
         for i, original in enumerate((True, False)):
-            court = Court(original)
+            court = Court(original, walls_only=True)
             if not original:
                 verify_walls(court)
             court.render(pose)

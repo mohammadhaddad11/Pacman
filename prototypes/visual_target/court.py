@@ -35,18 +35,24 @@ def move(p: Pose, dx: float, dy: float, dt: float) -> Pose:
 class Court:
     """Present pre-baked bitmaps in ascending ground depth."""
 
-    def __init__(self, original: bool = False) -> None:
+    def __init__(self, original: bool = False,
+                 walls_only: bool = False) -> None:
         """Load layers once and cache their screen anchors."""
         self.screen = pygame.display.set_mode(SIZE)
         pygame.display.set_caption("Moss Court")
         self.art = {f.stem: pygame.image.load(f).convert_alpha()
                     for f in KIT.glob("*.png")}
-        self.directory = KIT if original else HERE / "replacement"
+        walls = HERE / "replacement"
+        self.directory = KIT if original else walls
+        if not original and not walls_only:
+            self.directory = HERE / "scenery"
         self.layers = json.loads(
             (self.directory / "layers.json").read_text("utf-8"))
         if not original:
-            for key in {row[1] for row in self.layers}:
+            for key in {"ground"} | {row[1] for row in self.layers}:
                 path = self.directory / (key+".png")
+                if not path.is_file():
+                    path = walls / (key+".png")
                 if path.is_file():
                     self.art[key] = pygame.image.load(path).convert_alpha()
 
@@ -106,11 +112,13 @@ def main() -> None:
     """Open the interactive prototype or export its review evidence."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--capture", action="store_true")
-    parser.add_argument("--original", action="store_true")
+    versions = parser.add_mutually_exclusive_group()
+    versions.add_argument("--original", action="store_true")
+    versions.add_argument("--walls-only", action="store_true")
     args = parser.parse_args()
     pygame.display.init()
     try:
-        court = Court(args.original)
+        court = Court(args.original, args.walls_only)
         pose = Pose()
         court.render(pose)
         if args.capture:

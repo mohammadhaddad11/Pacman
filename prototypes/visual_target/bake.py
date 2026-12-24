@@ -47,6 +47,71 @@ def asset(name: str, im: Image.Image, width: int, height: int) -> None:
     ImageOps.contain(trim(im), (width, height), RES).save(KIT / (name+".png"))
 
 
+def inlays(floor: Image.Image) -> None:
+    """Place the two fixed stone inlays on the paving."""
+    emblem = crop((124, 30, 207, 111)).convert("RGB")
+    emblem = ImageEnhance.Color(emblem).enhance(.62)
+    emblem = ImageEnhance.Brightness(emblem).enhance(.70)
+    for fx, fy in ((3.5, .48), (3.5, 5.94)):
+        cx, cy = project(fx, fy)
+        floor.paste(emblem.resize((82, 49), RES), (cx-41, cy-24))
+
+
+def room_layers() -> tuple[Image.Image, list[tuple[float, str, int, int]]]:
+    """Return the original room placements and contact-shadow mask."""
+    # Offset soft cast shadows and tight ground shadows, below all volumes.
+    shadows = Image.new("L", SIZE)
+    d = ImageDraw.Draw(shadows)
+    layers: list[tuple[float, str, int, int]] = []
+
+    def place(key: str, x: float, y: float, depth: float,
+              lift: int = 0, shadow: int = 0) -> None:
+        px, py = project(x, y)
+        layers.append((depth, key, px, py-lift))
+        if shadow:
+            d.ellipse((px-shadow, py-6, px+shadow+5, py+6), fill=165)
+
+    x: float
+    y: float
+    for x, y in H:
+        px, py = project(x, y)
+        d.rounded_rectangle((px-9, py-6, px+CW+11, py+22), 8, fill=190)
+        place("wall", x+.5, y+.12, y)
+    for x, y in V:
+        px, py = project(x, y)
+        d.rectangle((px-20, py-2, px+34, py+CH+11), fill=178)
+        place("vertical", x, y+1, y+.91)
+    for x, y in ((0, 0), (7, 0), (0, 7), (7, 7), (1, 2), (6, 2),
+                 (1, 5.4), (6, 5.4), (2, 3.5), (4, 3.5)):
+        place("ivy", x, y+.13, y+.14, shadow=22)
+    for x in (1.58, 5.42):
+        place("gate", x, .06, .07)
+    place("arch", 3.5, .12, .14)
+    for x in (2.60, 4.40):
+        place("pier", x, .10, .11)
+        place("banner", x, .08, .12, 23)
+    for i, (x, y) in enumerate(((.33, 1.24), (6.61, 1.07),
+                                (1.31, 2.13), (5.86, 5.60),
+                                (.57, 6.78), (6.58, 6.70))):
+        place(f"plant{i % 3}", x, y, y)
+    for x, y in TORCHES:
+        place("fire", x, y+.17, y+.18, shadow=18)
+    for key, x, y in (("urn", .53, .71), ("blueurn", .78, .73),
+                      ("rubble", 6.50, .66), ("urn", 6.42, 6.48),
+                      ("rubble", .47, 6.48), ("blueurn", .66, 6.53),
+                      ("slime", 4.80, 2.32), ("brute00", 5.35, 4.64)):
+        place(key, x, y, y, shadow=28 if key in ("slime", "brute00") else 14)
+    for x, y in GEMS:
+        place("gem", x, y, y, 8, 9)
+    return shadows, layers
+
+
+def shade_floor(floor: Image.Image, shadows: Image.Image) -> Image.Image:
+    """Apply the original room shadow treatment to a floor plate."""
+    return Image.composite(Image.new("RGB", SIZE, "#1b191b"), floor,
+                           shadows.filter(ImageFilter.GaussianBlur(8)))
+
+
 def prepare() -> None:
     """Bake materials, sprites, static shadows, light falloff and Arial HUD."""
     KIT.mkdir(exist_ok=True)
@@ -93,60 +158,11 @@ def prepare() -> None:
     block.paste(face.resize((45, 44), RES), (0, CH))
     block.save(KIT / "vertical.png")
     floor = paving(crop((27, 33, 56, 53)))
-    emblem = crop((124, 30, 207, 111)).convert("RGB")
-    emblem = ImageEnhance.Color(emblem).enhance(.62)
-    emblem = ImageEnhance.Brightness(emblem).enhance(.70)
-    for fx, fy in ((3.5, .48), (3.5, 5.94)):
-        cx, cy = project(fx, fy)
-        floor.paste(emblem.resize((82, 49), RES), (cx-41, cy-24))
+    inlays(floor)
     for i in range(3):
         planting(i).save(KIT / f"plant{i}.png")
-    # Offset soft cast shadows and tight ground shadows, below all volumes.
-    shadows = Image.new("L", SIZE)
-    d = ImageDraw.Draw(shadows)
-    layers: list[tuple[float, str, int, int]] = []
-
-    def place(key: str, x: float, y: float, depth: float,
-              lift: int = 0, shadow: int = 0) -> None:
-        px, py = project(x, y)
-        layers.append((depth, key, px, py-lift))
-        if shadow:
-            d.ellipse((px-shadow, py-6, px+shadow+5, py+6), fill=165)
-
-    x: float
-    y: float
-    for x, y in H:
-        px, py = project(x, y)
-        d.rounded_rectangle((px-9, py-6, px+CW+11, py+22), 8, fill=190)
-        place("wall", x+.5, y+.12, y)
-    for x, y in V:
-        px, py = project(x, y)
-        d.rectangle((px-20, py-2, px+34, py+CH+11), fill=178)
-        place("vertical", x, y+1, y+.91)
-    for x, y in ((0, 0), (7, 0), (0, 7), (7, 7), (1, 2), (6, 2),
-                 (1, 5.4), (6, 5.4), (2, 3.5), (4, 3.5)):
-        place("ivy", x, y+.13, y+.14, shadow=22)
-    for x in (1.58, 5.42):
-        place("gate", x, .06, .07)
-    place("arch", 3.5, .12, .14)
-    for x in (2.60, 4.40):
-        place("pier", x, .10, .11)
-        place("banner", x, .08, .12, 23)
-    for i, (x, y) in enumerate(((.33, 1.24), (6.61, 1.07),
-                                (1.31, 2.13), (5.86, 5.60),
-                                (.57, 6.78), (6.58, 6.70))):
-        place(f"plant{i % 3}", x, y, y)
-    for x, y in TORCHES:
-        place("fire", x, y+.17, y+.18, shadow=18)
-    for key, x, y in (("urn", .53, .71), ("blueurn", .78, .73),
-                      ("rubble", 6.50, .66), ("urn", 6.42, 6.48),
-                      ("rubble", .47, 6.48), ("blueurn", .66, 6.53),
-                      ("slime", 4.80, 2.32), ("brute00", 5.35, 4.64)):
-        place(key, x, y, y, shadow=28 if key in ("slime", "brute00") else 14)
-    for x, y in GEMS:
-        place("gem", x, y, y, 8, 9)
-    floor = Image.composite(Image.new("RGB", SIZE, "#1b191b"), floor,
-                            shadows.filter(ImageFilter.GaussianBlur(8)))
+    shadows, layers = room_layers()
+    floor = shade_floor(floor, shadows)
     floor.save(KIT / "ground.png")
     (KIT / "layers.json").write_text(json.dumps(sorted(layers)), "utf-8")
     shade = Image.new("RGBA", (SIZE[0]//4, SIZE[1]//4))
