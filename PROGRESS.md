@@ -1,6 +1,12 @@
 # Development status
 
-Updated 2026-12-24. **M1–M3 are complete. M4 awaits approval.**
+Updated 2026-12-24. **M1–M3 are complete. M4 is paused for visual approval.**
+
+## Isolated visual target — awaiting visual approval
+
+Moss Court is a standalone 7 × 7 Pygame CE study. The [source audit and instructions](prototypes/visual_target/ASSET_AUDIT.md), [full-resolution frame](prototypes/visual_target/moss-court.png) and [5.5-second recording](prototypes/visual_target/occlusion.mp4) are ready for review. The central wall hides the legs on the rear pass. The character draws over its face on the return pass.
+
+The full suite passed 56 tests. The mandatory Mypy command passed on 33 files. Prototype Flake8 passed. Repository Flake8 has one pre-existing E501 in scripts/bake_geometry.py line 26. Visual approval is the next decision before integration or resuming M4.
 
 ## M3 verified evidence
 

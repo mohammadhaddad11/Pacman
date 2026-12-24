@@ -14,3 +14,7 @@ Source reference: [official MLX CLXV 2.5 header](https://raw.githubusercontent.c
 | `display.get_driver`, `image.save` | Used only in `scripts/capture.py` for test evidence, outside the game executable. |
 
 The game uses Python's monotonic clock and sleeps, and implements pathfinding, collision, interpolation and animation timing in its own code. Pillow image preparation runs offline. Final compliance remains open until M4 resolves the uncertain operations against the target library.
+
+## Isolated Moss Court target
+
+The prototype uses the same candidate CLXV window, input-event, PNG-load, buffer-copy, alpha-composition and present mappings above. Held movement keys (`key.get_pressed`) correspond to a held-key table maintained by press and release hooks. Surface dimensions supply image bounds; MLX can retain dimensions at load time. Fractional PNG alpha on sprites, contact shadows and light needs software source-over composition in image buffers. Campus backend verification remains open. Materials, Arial lettering and scaling are prepared offline. Capture additionally pumps the event queue, serializes RGB pixels and saves a PNG for review.

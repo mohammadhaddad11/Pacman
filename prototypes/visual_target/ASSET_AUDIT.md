@@ -1,0 +1,37 @@
+# Moss Court · source audit
+
+The 17 supplied PNGs were inspected before building the scene. The warm stone example guided the palette. The three flattened scenes provide visual direction only. None supplies playable pixels. The four enemy concept sheets and the boss illustration are unnecessary for this room.
+
+## What the source sheets support
+
+- `blocks.png` (1536 × 1024) has nine floor swatches, one ivy-covered horizontal wall, two elbow views, junctions, decorated pillars, two arch designs, braziers and pots. It supports the floor, horizontal masonry and architectural props. Vegetation is painted into the stone surfaces.
+- `blocks2.png` (1536 × 1024) provides an alternative, darker masonry family. Its metal bands and lighting differ from the mossy sandstone.
+- `Player/normallink.png` and `Bokoblin.png` (1774 × 887 each) have isolated directional poses. `slime gums.png` (1536 × 1024) has gems and a distinct blue crystal slime. These are sufficient at the intended display scale. The poses have a lower viewing angle than the ground.
+- The source kit lacks a complete matched set of wall turns, long vertical runs and independently placeable foliage. For this study a single masonry footprint defines collision and depth. North–south caps are surfaced with supplied stone. Overlapping connections use pilasters. Attached ivy and flowering groundcover supply the planting.
+
+## Replacement art brief
+
+Use the following shared prefix verbatim with each row. Dimensions are delivered raster bounds at 2× display size, with transparent padding allowed outside the specified footprint.
+
+“Original painterly miniature moss-court dungeon, hand-chipped buff sandstone over cool umber masonry, restrained olive moss, soft diffuse upper-left light. Orthographic elevated camera looking north and down 37 degrees from horizontal. World east runs exactly screen-right, north exactly screen-up. No horizontal convergence, yaw, diamond grid, outlining, cast shadow, flame light, lettering or framing. Transparent PNG, centered, straight-on.”
+
+| Requested file(s) | Size in pixels | Append to shared prompt |
+| --- | --- | --- |
+| wall_ns.png | 104 × 270 | One continuous north–south wall spanning one 288-unit cell, cap 88 units wide, projected run 172 px, vertical rise 84 px. Three staggered capstones, flush north and south sockets. Show the south face. |
+| elbow_ne.png, elbow_nw.png, elbow_se.png, elbow_sw.png | 220 × 216 each | Make one L-shaped masonry elbow. From the center, extend arms 144 world units in each of the two compass directions in the filename. Cap width 88 units, vertical rise 84 px, flat continuation sockets. Bond stones around the corner. For each deliverable render the specified orientation afresh with the same light. |
+| floor_flagstone_01–04.png | 288 × 172 each | A seamless projected cell of 8–12 irregular rectangular paving stones. Keep all four edges flush and match the neighbors. Variants in order: clean slate, hairline cracks, narrow moss joints, worn buff mineral deposits. No tile frame, raised rim or wall. Opaque pixels edge to edge. |
+| ivy_trail.png | 112 × 140 | One rooted cluster emerging from a 70-pixel ledge and cascading down a wall face. Three leaf sizes, sparse branching tips, no stone included. |
+| fern_clump.png | 140 × 100 | One low radial fern growing from a single visible basal rosette, bottom-center ground anchor, loose asymmetrical silhouette, muted olive tips. |
+
+A seamless floor family and free vegetation are polish gaps. The prototype can exercise movement and depth with the supplied floor swatches and attached vegetation. The packaged art has no verified redistribution license.
+## Prototype treatment and remaining differences
+
+The study uses supplied grain on newly beveled flagstones, pillar cap material on north–south runs, and complete source sprites for horizontal walls, architecture, actors and gems. The small flowering plants are original offline-painted foliage studies. Three variants supplement the supplied ivy. Contact shading and local amber light are baked separately. The player receives the same screen-space light as the room.
+
+Compared with the warm reference, north–south caps and pilaster joins look more regular, the floor has less erosion and debris, and vegetation forms smaller clusters. The player poses show less of the head and shoulders from above. The light pools soften with distance but moving directional shadows remain absent.
+
+## Run and review
+
+From the repository root on Windows, run `.venv\Scripts\python prototypes\visual_target\court.py`. Use the arrows or WASD to move and Escape to exit. The eight gems and two monsters are stationary set dressing.
+
+The PNG and H.264 video are native 1120 × 832 Pygame frames. The video uses scripted input through the keyboard movement, collision and rendering functions. For re-export use `--capture` (capture-only dependency: imageio-ffmpeg). Runtime needs Pygame CE and the baked directory. Regeneration uses Pillow, Pygame CE, the original local sheets and Windows Arial via bake.py.

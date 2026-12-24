@@ -26,3 +26,7 @@ The local Pacman.pdf v1.0.0 is the mandatory requirements source. The original p
 - Developer 1 owns Adventure visuals and optional encounters. Developer 2 owns the core, Classic, maze integration, app, scores and packaging. See [team responsibilities](docs/team.md).
 
 Use [ROADMAP.md](ROADMAP.md) for acceptance and [PROGRESS.md](PROGRESS.md) for current evidence.
+
+## Isolated visual target
+
+M4 is paused for an independently runnable 7 × 7 visual target. The study has basic movement and uses the supplied sprite sheets. Integration requires visual approval. See [the prototype audit](prototypes/visual_target/ASSET_AUDIT.md).
