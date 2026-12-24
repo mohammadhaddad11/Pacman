@@ -6,7 +6,7 @@ import pygame
 from app.board import BOARD, Renderer
 from app.graphics import UI_ART, WIDTH, Text, frame, image, rule
 from app.highscores import Score
-from core.engine import Snapshot
+from core.engine import Phase, Snapshot
 
 BG = (17, 25, 28)
 PANEL = (23, 35, 38)
@@ -104,8 +104,13 @@ class Screens:
         if view.cheats:
             self.text.put(screen, " / ".join(view.cheats), 52, 616, 14, "gold")
         renderer.draw(screen, view)
-        hint = ("ARROWS / WASD  Move       ESC  Pause" if view.started else
-                "ARROWS / WASD  Start moving       ESC  Pause")
+        if view.phase is Phase.PAUSE:
+            hint = "UP / DOWN  Select       ENTER  Confirm       ESC  Resume"
+        elif view.phase is Phase.PLAY:
+            move = "Move" if view.started else "Start moving"
+            hint = f"ARROWS / WASD  {move}       ESC  Pause"
+        else:
+            return
         self.text.put(screen, hint, 35, 706, 14, "muted", 1)
 
     def box(self, screen: pygame.Surface, heading: str, lines: tuple[str, ...],

@@ -18,7 +18,7 @@ def main(args: list[str]) -> int:
         return 2
     try:
         config = load(Path(args[0]), warning)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, RecursionError) as error:
         warning(f"Could not load configuration: {error}")
         return 2
     os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")

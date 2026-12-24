@@ -37,7 +37,7 @@ class Scores:
             rows = json.loads(self.path.read_text(encoding="utf-8"))
         except FileNotFoundError:
             return []
-        except (OSError, ValueError) as error:
+        except (OSError, ValueError, RecursionError) as error:
             self.warn(f"Could not read highscores: {error}")
             return []
         if not isinstance(rows, list):

@@ -133,7 +133,6 @@ class Enemy:
     warning_until: float = 0
     attack_until: float = 0
     charge_index: int = 0
-    previous: Cell | None = None
 
     def __post_init__(self) -> None:
         """Begin at the assigned corner."""
@@ -345,7 +344,6 @@ class Engine:
                 return None
             enemy.respawn_at = 0
             enemy.body = Motion(enemy.home)
-            enemy.previous = None
             enemy.ready_at = self.time + 3
         if self.freeze:
             return None
@@ -363,13 +361,9 @@ class Engine:
                     enemy.charge_index = 0
                     return Mark(plan.cells, plan.mark, False)
             neighbors = self.maze.neighbors(body.cell)
-            choices = tuple(cell for cell in neighbors
-                            if cell != enemy.previous)
-            options = choices if choices and self.powered else neighbors
             key = self.distances.__getitem__
             choose = max if self.powered else min
-            target = choose(options, key=key)
-            enemy.previous = body.cell
+            target = choose(neighbors, key=key)
             body.begin(target)
         seconds = ENEMY_STEPS[slot] * (1.25 if self.powered else 1)
         body.advance(dt / seconds)

@@ -1,6 +1,19 @@
 # Development status
 
-Updated 2026-12-24. **M1 and M2 are complete. M3 awaits approval.**
+Updated 2026-12-24. **M1–M3 are complete. M4 awaits approval.**
+
+## M3 verified evidence
+
+| Check | Actual result |
+| --- | --- |
+| Settings and launch | Tested one-argument enforcement, missing and malformed files, invalid encoding and nested malformed input, comments, inheritance, unknown keys and safe defaults. |
+| Shared Classic rules | Tested buffered turns and interpolated motion, wall blocking, single-hit life loss and center respawn, collectible scoring and ordering, timed power, ghost pursuit/retreat and reappearance, pause and timeout, and the six review commands. Fixed frightened ghosts taking a worse path because the previous cell was excluded. |
+| Ten-stage progression | A scripted player cleared every ordinary gem on all ten assigned-package boards through regular movement and collected a victory with retained lives and score. Invincibility and enemy freeze were enabled for this deterministic review run. |
+| Screen and score flow | Verified both result screens, name editing, persistent ranked scores, top ten and tie order, corrupted file recovery, and safe write failure. Verified launch and rendering with Adventure imports blocked. |
+| Native Windows SDL | All seven screen/event-loop tests passed. Captured menu, instructions, Classic, pause, loss, victory and highscores in `dist/classic-m3/`. Inspected the pause, result and score screens. |
+| Lint and tests | Required Flake8 and Mypy commands passed. Mypy checked 25 first-party source files. Full pytest run passed 53 tests. |
+
+The [asset backlog](docs/missing_assets.md) now includes per-object directions, states, frame counts, dimensions, style, filenames, priority and existing fallbacks. Smooth movement already follows the simulation. The manifest-driven clip resolver and fallback playback are designed for M4.
 
 ## M2 verified evidence
 
@@ -21,16 +34,15 @@ Updated 2026-12-24. **M1 and M2 are complete. M3 awaits approval.**
 
 ## Implemented, pending acceptance
 
-- Classic screens, scoring, power, enemy behavior, campaign progression and highscores exist. Complete rule and screen acceptance is M3.
 - Adventure viewport, prepared atlases, ten theme records, special enemy attack plans and optional periodic floor/dart traps exist. Their complete visual and gameplay acceptance is pending.
 - The root packaging script now accepts the assigned wheel name. Release build, clean install and launch are pending M9.
 
 ## Remaining limitations
 
 - Graphics comparison started against official MLX CLXV 2.5. Atlas clipping, copy and alpha behavior, campus MLX version and Fedora Wayland still need verification.
-- Fedora/GNOME play, full campaign and score flows, package installation tests, and all Adventure attack/trap acceptance remain open.
+- Fedora/GNOME play, an unassisted campaign playthrough, release installation and Adventure visual and attack/trap acceptance remain open.
 - Team logins, artwork redistribution rights and publication authorization remain outstanding.
 
 ## Next milestone
 
-**M3 — Complete Classic acceptance.** Exercise CLI/config errors, scoring and lives, collectible and enemy states, ten-stage progression, pause, end screens and persistent scores. Verify that Classic runs without Adventure imports.
+**M4 — Adventure renderer and reference level.** Implement and test manifest-driven timing and static fallbacks with the current sprites, review paint ordering and MiniLibX equivalents, and inspect Forest Sanctuary.
