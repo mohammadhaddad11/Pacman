@@ -52,3 +52,7 @@ The [asset backlog](docs/missing_assets.md) now includes per-object directions, 
 ## Next milestone
 
 **M4 — Adventure renderer and reference level.** Implement and test manifest-driven timing and static fallbacks with the current sprites, review paint ordering and MiniLibX equivalents, and inspect Forest Sanctuary.
+
+## Moss Court replacement-art review
+
+The two new test sheets are applied in the isolated prototype. Both versions are playable. See the [matched comparison](prototypes/visual_target/comparison.png) and [updated asset audit](prototypes/visual_target/ASSET_AUDIT.md). Eight turns use the four supplied elbow orientations. The original frame matched the saved checkpoint pixel for pixel. Geometry, alpha and pose-anchor checks passed. The full suite passed 56 tests, Mypy passed on 35 files and prototype Flake8 passed. Repository Flake8 still reports the pre-existing line-length error at scripts/bake_geometry.py:26. M4 remains paused for visual approval.

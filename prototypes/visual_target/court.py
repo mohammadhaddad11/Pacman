@@ -35,13 +35,20 @@ def move(p: Pose, dx: float, dy: float, dt: float) -> Pose:
 class Court:
     """Present pre-baked bitmaps in ascending ground depth."""
 
-    def __init__(self) -> None:
+    def __init__(self, original: bool = False) -> None:
         """Load layers once and cache their screen anchors."""
         self.screen = pygame.display.set_mode(SIZE)
         pygame.display.set_caption("Moss Court")
         self.art = {f.stem: pygame.image.load(f).convert_alpha()
                     for f in KIT.glob("*.png")}
-        self.layers = json.loads((KIT / "layers.json").read_text("utf-8"))
+        self.directory = KIT if original else HERE / "replacement"
+        self.layers = json.loads(
+            (self.directory / "layers.json").read_text("utf-8"))
+        if not original:
+            for key in {row[1] for row in self.layers}:
+                path = self.directory / (key+".png")
+                if path.is_file():
+                    self.art[key] = pygame.image.load(path).convert_alpha()
 
     def sprite(self, name: str, x: int, foot: int) -> None:
         """Place a sprite on its bottom-center anchor."""
@@ -74,9 +81,10 @@ def capture(court: Court) -> None:
     """Record live game frames on a repeatable path around the center wall."""
     import imageio_ffmpeg
 
-    pygame.image.save(court.screen, HERE / "moss-court.png")
+    output = HERE if court.directory == KIT else court.directory
+    pygame.image.save(court.screen, output / "moss-court.png")
     writer = imageio_ffmpeg.write_frames(
-        str(HERE / "occlusion.mp4"), SIZE, fps=30, codec="libx264",
+        str(output / "occlusion.mp4"), SIZE, fps=30, codec="libx264",
         quality=8, macro_block_size=1, output_params=["-movflags", "faststart"]
     )
     writer.send(None)
@@ -98,10 +106,11 @@ def main() -> None:
     """Open the interactive prototype or export its review evidence."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--capture", action="store_true")
+    parser.add_argument("--original", action="store_true")
     args = parser.parse_args()
     pygame.display.init()
     try:
-        court = Court()
+        court = Court(args.original)
         pose = Pose()
         court.render(pose)
         if args.capture:
