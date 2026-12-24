@@ -1,0 +1,12 @@
+# The first maze uses the fixed seed. Later levels receive random seeds.
+{
+  "width": 15,
+  "height": 11,
+  "seed": 42,
+  "level_max_time": 110,
+  "lives": 3,
+  "enable_traps": true,
+  "enable_enemy_abilities": true,
+  "cheat_mode": false,
+  "highscore_filename": "highscores.json"
+}

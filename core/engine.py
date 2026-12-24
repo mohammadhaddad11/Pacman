@@ -1,0 +1,451 @@
+"""Run the shared fixed-step maze-chase simulation."""
+from dataclasses import dataclass, field
+from enum import Enum
+from math import hypot
+from random import Random
+from typing import Protocol
+
+from core.config import Config
+from core.maze import Cell, Direction, Maze
+from core.maze_adapter import MazeSource
+
+STEP = 1 / 120
+PLAYER_STEP = 0.155
+ENEMY_STEPS = (0.33, 0.36, 0.39, 0.42)
+
+
+class Phase(Enum):
+    """Campaign lifecycle."""
+
+    PLAY = "play"
+    PAUSE = "pause"
+    WIN = "win"
+    LOSS = "loss"
+
+
+class EnemyState(Enum):
+    """Enemy states exposed to the renderer."""
+
+    CHASE = "chase"
+    WARNING = "warning"
+    ATTACK = "attack"
+    COOLDOWN = "cooldown"
+    FRIGHTENED = "frightened"
+    RESPAWNING = "respawning"
+
+
+class Cheat(Enum):
+    """Commands accepted when review helpers are enabled."""
+
+    SAFE = "invincible"
+    SKIP = "skip"
+    FREEZE = "freeze"
+    LIFE = "life"
+    SPEED = "speed"
+    POWER = "power"
+
+
+@dataclass(frozen=True)
+class Mark:
+    """A named ground effect and its threat phase."""
+
+    cells: tuple[Cell, ...]
+    kind: str
+    active: bool
+
+
+@dataclass(frozen=True)
+class Attack:
+    """An optional enemy maneuver proposed by an encounter policy."""
+
+    mark: str
+    cells: tuple[Cell, ...]
+    warning: float
+    duration: float
+    cooldown: float
+    charge: tuple[Cell, ...] = ()
+
+
+class Encounter(Protocol):
+    """Optional adventure behavior behind a coordinate-only boundary."""
+
+    def attack(self, slot: int, maze: Maze, origin: Cell,
+               player: Cell) -> Attack | None:
+        """Propose an attack for a ready enemy."""
+        ...
+
+    def marks(self, maze: Maze, time: float) -> tuple[Mark, ...]:
+        """Describe environmental hazard warning and active cells."""
+        ...
+
+
+@dataclass
+class Motion:
+    """An actor crossing one open edge at a time."""
+
+    cell: Cell
+    target: Cell | None = None
+    progress: float = 0
+    facing: Direction = Direction.DOWN
+
+    def begin(self, cell: Cell) -> None:
+        """Start moving to an adjacent cell."""
+        if cell != self.cell:
+            self.target = cell
+            self.progress = 0
+            for direction in Direction:
+                if direction.from_cell(self.cell) == cell:
+                    self.facing = direction
+                    break
+
+    def advance(self, amount: float) -> bool:
+        """Advance within the edge and report arrival at a cell center."""
+        if self.target is None:
+            return False
+        self.progress += amount
+        if self.progress + 1e-9 < 1:
+            return False
+        self.cell = self.target
+        self.target = None
+        self.progress = 0
+        return True
+
+    @property
+    def position(self) -> tuple[float, float]:
+        """Return interpolated row and column."""
+        row, col = self.cell
+        if self.target is None:
+            return float(row), float(col)
+        dr = self.target[0] - row
+        dc = self.target[1] - col
+        return row + dr * self.progress, col + dc * self.progress
+
+
+@dataclass
+class Enemy:
+    """Runtime movement, cooldown and respawn data for one enemy."""
+
+    home: Cell
+    body: Motion = field(init=False)
+    respawn_at: float = 0
+    ready_at: float = 0
+    pending: Attack | None = None
+    warning_until: float = 0
+    attack_until: float = 0
+    charge_index: int = 0
+    previous: Cell | None = None
+
+    def __post_init__(self) -> None:
+        """Begin at the assigned corner."""
+        self.body = Motion(self.home)
+
+
+@dataclass(frozen=True)
+class ActorView:
+    """A renderer-facing actor pose."""
+
+    row: float
+    col: float
+    direction: Direction
+    state: EnemyState = EnemyState.CHASE
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    """Read-only scene state shared by both presentation modes."""
+
+    maze: Maze
+    player: ActorView
+    enemies: tuple[ActorView, ...]
+    gums: frozenset[Cell]
+    supers: frozenset[Cell]
+    marks: tuple[Mark, ...]
+    score: int
+    lives: int
+    level: int
+    total: int
+    remaining: float
+    power: float
+    time: float
+    shielded: bool
+    phase: Phase
+    started: bool
+    cheats: tuple[str, ...]
+
+
+class Engine:
+    """Own movement, scoring, damage, and stage transitions."""
+
+    def __init__(self, config: Config, source: MazeSource,
+                 encounters: tuple[Encounter, ...] = (),
+                 rng: Random | None = None) -> None:
+        """Prepare level one and preserve the injected maze source."""
+        self.config, self.source = config, source
+        self.encounters = encounters
+        self.rng = rng if rng is not None else Random()
+        self.level = 0
+        self.score, self.lives = 0, config.lives
+        self.safe = self.freeze = self.fast = self.assisted = False
+        self.phase = Phase.PLAY
+        self.reset_level()
+
+    def reset_level(self) -> None:
+        """Load all stage-local state after validating the new maze."""
+        level = self.config.levels[self.level]
+        seed = (self.config.seed if not self.level
+                else self.rng.getrandbits(63))
+        self.maze = self.source.make(level, seed)
+        excluded = {*self.maze.corners, self.maze.center}
+        self.gums = set(self.maze.cells - excluded)
+        self.supers = set(self.maze.corners)
+        self.time, self.deadline = 0.0, float(level.seconds)
+        self.power_until = 0.0
+        self.marked: tuple[Mark, ...] = ()
+        self.started = False
+        self.distance_origin: Cell | None = None
+        self.distances: dict[Cell, int] = {}
+        self.reset_actors()
+
+    def reset_actors(self) -> None:
+        """Return actors to spawn and grant a short safe recovery period."""
+        self.player = Motion(self.maze.center)
+        self.enemies = [Enemy(corner) for corner in self.maze.corners]
+        for slot, enemy in enumerate(self.enemies):
+            enemy.ready_at = self.time + 4 + slot * 1.2
+        self.desired: Direction | None = None
+        self.travel: Direction | None = None
+        self.shield_until = self.time + 1.5
+
+    def direction(self, direction: Direction) -> None:
+        """Buffer a turn and start the stage on the first move input."""
+        if self.phase is Phase.PLAY:
+            self.desired = direction
+            self.started = True
+
+    def pause(self) -> None:
+        """Toggle pause without advancing any simulation clock."""
+        if self.phase in (Phase.PLAY, Phase.PAUSE):
+            paused = self.phase is Phase.PAUSE
+            self.phase = Phase.PLAY if paused else Phase.PAUSE
+
+    @property
+    def powered(self) -> bool:
+        """Report whether enemies are currently edible."""
+        return self.time < self.power_until
+
+    def power_up(self) -> None:
+        """Apply player power and clear every pending or active attack."""
+        self.power_until = self.time + self.config.power_seconds
+        self.marked = ()
+        for enemy in self.enemies:
+            enemy.pending = None
+            enemy.ready_at = self.power_until + 2
+
+    def cheat(self, command: Cheat) -> None:
+        """Apply one explicitly enabled review command."""
+        if not self.config.cheat_mode or self.phase is not Phase.PLAY:
+            return
+        self.assisted = True
+        if command is Cheat.SAFE:
+            self.safe = not self.safe
+        elif command is Cheat.FREEZE:
+            self.freeze = not self.freeze
+            self.marked = ()
+            for enemy in self.enemies:
+                enemy.pending = None
+        elif command is Cheat.SPEED:
+            self.fast = not self.fast
+        elif command is Cheat.LIFE:
+            self.lives += 1
+        elif command is Cheat.POWER:
+            self.power_up()
+        elif command is Cheat.SKIP:
+            self.next_level()
+
+    def next_level(self) -> None:
+        """Keep score and lives and advance to the next stage or victory."""
+        if self.level + 1 >= len(self.config.levels):
+            self.phase = Phase.WIN
+        else:
+            self.level += 1
+            self.reset_level()
+
+    def lose_life(self, timed_out: bool = False) -> None:
+        """Apply damage once and retain collected gums across a respawn."""
+        self.lives -= 1
+        if self.lives == 0:
+            self.phase = Phase.LOSS
+            return
+        self.reset_actors()
+        self.power_until = self.time
+        self.marked = ()
+        if timed_out:
+            self.deadline = self.time + self.config.levels[self.level].seconds
+
+    def update(self, dt: float = STEP) -> None:
+        """Run one fixed simulation tick, resolving contacts after power."""
+        if self.phase is not Phase.PLAY or not self.started:
+            return
+        self.time += dt
+        if self.time + 1e-9 >= self.deadline:
+            if self.safe:
+                seconds = self.config.levels[self.level].seconds
+                self.deadline = self.time + seconds
+            else:
+                self.lose_life(timed_out=True)
+                return
+        self.move_player(dt)
+        if self.player.target is None:
+            self.collect()
+        if not self.gums:
+            self.next_level()
+            return
+        if self.player.cell != self.distance_origin:
+            self.distance_origin = self.player.cell
+            self.distances = self.maze.distances(self.player.cell)
+
+        marks: list[Mark] = []
+        policy = self.encounters[self.level] if self.encounters else None
+        if policy and not self.powered:
+            marks.extend(policy.marks(self.maze, self.time))
+        for slot, enemy in enumerate(self.enemies):
+            mark = self.move_enemy(slot, enemy, dt, policy)
+            if mark is not None:
+                marks.append(mark)
+        self.marked = tuple(marks)
+        self.resolve_contacts()
+
+    def move_player(self, dt: float) -> None:
+        """Choose the buffered legal turn, then finish any current edge."""
+        if self.player.target is None:
+            for direction in (self.desired, self.travel):
+                if direction is not None:
+                    target = self.maze.step(self.player.cell, direction)
+                    if target != self.player.cell:
+                        self.travel = direction
+                        self.player.begin(target)
+                        break
+        self.player.advance(dt / (PLAYER_STEP * (0.58 if self.fast else 1)))
+
+    def collect(self) -> None:
+        """Consume the collectible under the player if one remains."""
+        if self.player.cell in self.gums:
+            self.gums.remove(self.player.cell)
+            self.score += self.config.points_per_pacgum
+        if self.player.cell in self.supers:
+            self.supers.remove(self.player.cell)
+            self.score += self.config.points_per_super_pacgum
+            self.power_up()
+
+    def move_enemy(self, slot: int, enemy: Enemy, dt: float,
+                   policy: Encounter | None) -> Mark | None:
+        """Resolve a respawn, special attack, or a wall-safe chase step."""
+        if enemy.respawn_at:
+            if self.time < enemy.respawn_at:
+                return None
+            enemy.respawn_at = 0
+            enemy.body = Motion(enemy.home)
+            enemy.previous = None
+            enemy.ready_at = self.time + 3
+        if self.freeze:
+            return None
+        body = enemy.body
+        if enemy.pending is not None:
+            return self.attack_tick(enemy, dt)
+        if body.target is None:
+            if policy and not self.powered and self.time >= enemy.ready_at:
+                plan = policy.attack(slot, self.maze, body.cell,
+                                     self.player.cell)
+                if plan is not None:
+                    enemy.pending = plan
+                    enemy.warning_until = self.time + plan.warning
+                    enemy.attack_until = enemy.warning_until + plan.duration
+                    enemy.charge_index = 0
+                    return Mark(plan.cells, plan.mark, False)
+            neighbors = self.maze.neighbors(body.cell)
+            choices = tuple(cell for cell in neighbors
+                            if cell != enemy.previous)
+            options = choices if choices and self.powered else neighbors
+            key = self.distances.__getitem__
+            choose = max if self.powered else min
+            target = choose(options, key=key)
+            enemy.previous = body.cell
+            body.begin(target)
+        seconds = ENEMY_STEPS[slot] * (1.25 if self.powered else 1)
+        body.advance(dt / seconds)
+        return None
+
+    def attack_tick(self, enemy: Enemy, dt: float) -> Mark | None:
+        """Advance a warned attack and traverse legal charge steps only."""
+        plan = enemy.pending
+        if plan is None:
+            return None
+        active = self.time >= enemy.warning_until
+        body = enemy.body
+        if self.time >= enemy.attack_until and body.target is None:
+            enemy.pending = None
+            enemy.ready_at = self.time + plan.cooldown
+            return None
+        if active and plan.charge:
+            if body.target is None and enemy.charge_index < len(plan.charge):
+                target = plan.charge[enemy.charge_index]
+                if target in self.maze.neighbors(body.cell):
+                    body.begin(target)
+                enemy.charge_index += 1
+            body.advance(dt / 0.082)
+        return Mark(plan.cells, plan.mark, active and not plan.charge)
+
+    def resolve_contacts(self) -> None:
+        """Apply at most one hit per tick, or defeat touched edible foes."""
+        row, col = self.player.position
+        for enemy in self.enemies:
+            if enemy.respawn_at:
+                continue
+            er, ec = enemy.body.position
+            if hypot(row - er, col - ec) >= 0.34:
+                continue
+            if self.powered:
+                self.score += self.config.points_per_ghost
+                enemy.respawn_at = self.time + self.config.respawn_seconds
+                enemy.pending = None
+            elif not self.safe and self.time >= self.shield_until:
+                self.lose_life()
+                return
+        if self.safe or self.powered or self.time < self.shield_until:
+            return
+        center = (round(row), round(col))
+        if hypot(row - center[0], col - center[1]) <= 0.43:
+            if any(mark.active and center in mark.cells
+                   for mark in self.marked):
+                self.lose_life()
+
+    def enemy_state(self, enemy: Enemy) -> EnemyState:
+        """Translate runtime timers into a presentation state."""
+        if enemy.respawn_at:
+            return EnemyState.RESPAWNING
+        if self.powered:
+            return EnemyState.FRIGHTENED
+        if enemy.pending:
+            if self.time < enemy.warning_until:
+                return EnemyState.WARNING
+            return EnemyState.ATTACK
+        if self.time < enemy.ready_at:
+            return EnemyState.COOLDOWN
+        return EnemyState.CHASE
+
+    def snapshot(self) -> Snapshot:
+        """Copy all renderer-relevant state into immutable values."""
+        actors = tuple(ActorView(*enemy.body.position, enemy.body.facing,
+                                 self.enemy_state(enemy))
+                       for enemy in self.enemies)
+        cheats = tuple(name for name, value in (
+            ("SAFE", self.safe), ("FREEZE", self.freeze), ("FAST", self.fast)
+        ) if value)
+        return Snapshot(
+            self.maze, ActorView(*self.player.position, self.player.facing),
+            actors, frozenset(self.gums), frozenset(self.supers), self.marked,
+            self.score, self.lives, self.level + 1, len(self.config.levels),
+            max(0, self.deadline - self.time),
+            max(0, self.power_until - self.time), self.time,
+            self.time < self.shield_until, self.phase, self.started, cheats,
+        )

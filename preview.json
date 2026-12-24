@@ -1,0 +1,2 @@
+# Explicit fixture preview, useful when the assigned wheel is unavailable.
+{"maze_source": "fixture", "width": 9, "height": 7, "cheat_mode": true}
