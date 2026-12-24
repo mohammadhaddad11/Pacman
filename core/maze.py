@@ -46,8 +46,13 @@ class Maze:
 
     @property
     def center(self) -> Cell:
-        """Return the central spawn."""
-        return self.height // 2, self.width // 2
+        """Return the first walkable cell closest to the geometric center."""
+        top, bottom = (self.height - 1) // 2, self.height // 2
+        left, right = (self.width - 1) // 2, self.width // 2
+        preferred = bottom, right
+        candidates = (preferred, (bottom, left), (top, right), (top, left))
+        return next((cell for cell in candidates if cell in self.cells),
+                    preferred)
 
     @property
     def corners(self) -> tuple[Cell, ...]:

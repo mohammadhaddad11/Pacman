@@ -11,4 +11,8 @@
 | Atomic JSON top ten with mode labels | Keep persistence inspectable and protect the existing file during writes. Review-assisted and fixture runs are excluded from ranking. |
 | A checkpoint and approval between milestones | Make independent sessions resume from verified context and keep scope changes reviewable. |
 
-Leave the current adapter in place until M2 establishes the assigned distribution. Track further design changes here with their rationale and evidence.
+## Assigned provider details
+
+- Map configured seed zero to 2⁶³. The provider uses zero for automatic seeding, and 2⁶³ is outside the accepted configuration range. Preserve all positive configured seeds.
+- Resolve the center among the one, two or four geometrically central cells. Prefer the original center when open. If the provider stamps a blocked cell there, select the next open central cell without rewriting its walls.
+- Preserve the unpacked dependency locally and repack it for standard installation. Exclude the vendor directory from project lint while retaining the subject-defined lint commands.

@@ -20,25 +20,36 @@ class ExternalMaze:
     def __init__(self) -> None:
         """Load the dependency or provide a peer-review diagnostic."""
         try:
-            self.package = import_module("mazegen")
+            self.package = import_module("mazegenerator")
         except ImportError as error:
             raise MazeError(
-                f"Cannot import assigned mazegen: {error}. "
-                "Install its wheel, or launch preview.json for fixture mode."
+                f"Cannot import the assigned mazegenerator package: {error}. "
+                "Install the mazegenerator wheel (see README), "
+                "or launch preview.json for fixture mode."
             ) from error
 
     def make(self, level: Level, seed: int | None) -> Maze:
         """Generate a braided maze and validate its returned masks."""
+        # The provider treats zero as unseeded. Reserve a positive seed
+        # outside the configurable range so configured zero is repeatable.
+        if seed is None:
+            seed = 0
+        elif seed == 0:
+            seed = 2**63
         try:
-            config = self.package.Config(
-                width=level.width, height=level.height, entry=(0, 0),
-                exit=(level.width - 1, level.height - 1), perfect=False,
-                output_file="unused.txt", seed=seed,
+            generator = self.package.MazeGenerator(
+                size=(level.width, level.height),
+                perfect=False,
+                entry_cell=(0, 0),
+                exit_cell=(level.width - 1, level.height - 1),
+                seed=seed,
             )
-            rows = self.package.MazeGenerator(config).generate()
-            return Maze.create(rows, level.width, level.height)
-        except (ValueError, TypeError, AttributeError, RuntimeError) as error:
-            raise MazeError(f"A-Maze-ing failed: {error}") from error
+            return Maze.create(generator.maze, level.width, level.height)
+        except (ValueError, TypeError, AttributeError,
+                RuntimeError, IndexError) as error:
+            raise MazeError(
+                f"A-Maze-ing failed for {level.width}x{level.height}: {error}"
+            ) from error
 
 
 # Handcrafted reciprocal masks. Kept independent of randomness and the wheel.

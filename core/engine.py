@@ -193,7 +193,7 @@ class Engine:
         """Load all stage-local state after validating the new maze."""
         level = self.config.levels[self.level]
         seed = (self.config.seed if not self.level
-                else self.rng.getrandbits(63))
+                else self.rng.randrange(1, 2**63))
         self.maze = self.source.make(level, seed)
         excluded = {*self.maze.corners, self.maze.center}
         self.gums = set(self.maze.cells - excluded)

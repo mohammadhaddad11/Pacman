@@ -8,7 +8,7 @@ flowchart LR
     App --> Engine["core.Engine"]
     App --> Screens["app.Screens"]
     Engine --> Source["MazeSource"]
-    Source --> External["ExternalMaze → installed mazegen"]
+    Source --> External["ExternalMaze → installed mazegenerator"]
     Source --> Fixture["FixtureMaze → static board"]
     Engine --> Encounters["Encounter protocol"]
     Adventure["DungeonEncounter"] -. implements .-> Encounters
@@ -22,7 +22,7 @@ flowchart LR
 | --- | --- |
 | `pac-man.py`, `core/config.py` | Check argument count, load and normalize settings, report recoverable startup problems. |
 | `app/application.py`, `app/screens.py`, `app/highscores.py` | Poll input, switch screens, choose the maze provider and renderer, and load or atomically replace the JSON score table. Adventure imports are inside the Adventure startup path. |
-| `core/maze.py`, `core/maze_adapter.py` | `MazeSource.make(Level, seed)` returns an immutable maze with synchronized masks, usable cells, unique wall edges and graph queries. The current external adapter uses the sibling distribution and the fixture serves one static board. See [progress](../PROGRESS.md) for the alternate distribution. |
+| `core/maze.py`, `core/maze_adapter.py` | `MazeSource.make(Level, seed)` returns an immutable maze with synchronized masks, usable cells, unique wall edges and graph queries. The external adapter uses the assigned `mazegenerator` package. The fixture serves one static board when chosen in configuration. |
 | `core/engine.py` | Accepts direction, pause and cheat commands. Owns positions, clocks, damage, collectibles, scoring and stage transitions. Caches shortest distances from the current player cell. |
 | `Encounter` and `adventure/encounters.py` | Optional coordinate-only policy returns `Attack` and `Mark` values. The engine resolves actual movement, damage and cancellation. Classic injects an empty policy list. |
 | `Snapshot` and `app/board.py` | Frozen scene and pose types cross the simulation boundary. The renderer protocol supplies a stage label and consumes a snapshot to paint a surface. |

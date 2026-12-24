@@ -1,4 +1,6 @@
 # Development timeline
 
-- Before milestone approvals, the workspace gained a shared engine, both renderers, optional Adventure encounters and a packaging script. Early Windows smoke and maze evidence is recorded in [PROGRESS.md](../PROGRESS.md).
-- M1 formalizes the source of truth, baseline and checkpoint workflow. Use [ROADMAP.md](../ROADMAP.md) for the milestone sequence and measurable acceptance criteria.
+- Before milestone approvals, the workspace gained a shared engine, both renderers, optional Adventure encounters and a packaging script.
+- M1 established the source of truth, baseline and checkpoint workflow.
+- M2 rebuilt and installed the assigned wheel, adapted the maze boundary and verified the core prototype on native Windows. See [PROGRESS.md](../PROGRESS.md) for results.
+- [ROADMAP.md](../ROADMAP.md) contains the pending milestones and acceptance criteria.

@@ -25,6 +25,7 @@ def main() -> None:
     print("Display:", pygame.display.get_driver())
     if os.environ.get("SDL_VIDEODRIVER") == "dummy":
         print("Using SDL dummy video.")
+
     def capture(name: str) -> None:
         app.draw()
         pygame.display.flip()

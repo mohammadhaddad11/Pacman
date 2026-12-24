@@ -13,11 +13,14 @@ Python 3.10 or later is required. Use only Pygame Community Edition in this virt
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-make install MAZE_WHEEL=/path/to/assigned/mazegen-0.1.0-py3-none-any.whl
+python -m pip install wheel
+mkdir -p dist
+python -m wheel pack Pacman.whl --dest-dir dist
+make install MAZE_WHEEL=dist/mazegenerator-2.1.0-py3-none-any.whl
 python3 pac-man.py config.json
 ```
 
-On Windows PowerShell, activate with `./.venv/Scripts/Activate.ps1`, install with `python -m pip install -e '.[dev]' path/to/mazegen-0.1.0-py3-none-any.whl`, and run `python pac-man.py config.json`. Use `python -m pip wheel --wheel-dir wheels /path/to/assigned/checkout` to build the wheel from its existing checkout if the assigned group supplied source.
+The `Pacman.whl/` directory is the unpacked assigned package. If you already have its installable wheel, pass that path to `make install` and skip the repacking steps. On Windows PowerShell, activate with `./.venv/Scripts/Activate.ps1`, create `dist` using `New-Item -ItemType Directory -Force dist`, and use the same pip and wheel commands. Replace the Makefile step with `python -m pip install -e '.[dev]' dist/mazegenerator-2.1.0-py3-none-any.whl` and launch with `python pac-man.py config.json`.
 
 For an explicit development fixture preview, launch `python3 pac-man.py preview.json`. This uses a static 9×7 board, repeats it for every stage, and skips score recording. The default launch loads the external package.
 
@@ -50,7 +53,7 @@ One JSON file is required. Whole lines starting with a hash after optional white
 | maze_source | external | external or fixture |
 | highscore_filename | highscores.json | File path relative to the config directory, or an absolute path |
 
-For example, set `"levels": [{"width": 17, "height": 13, "level_max_time": 140}]` to override the first stage. Extreme dimensions depend on the assigned generator's acceptance.
+For example, set `"levels": [{"width": 17, "height": 13, "level_max_time": 140}]` to override the first stage. The configuration ranges reflect the tested maze dimensions.
 
 ## Highscore
 
@@ -58,7 +61,7 @@ The game loads a JSON top ten at startup and adds qualifying scores at game end.
 
 ## Maze Generation
 
-The adapter imports `mazegen.Config` and `mazegen.MazeGenerator`, passes `perfect=False`, and validates the returned north/east/south/west wall masks. The first seed is fixed by config and later seeds are randomly drawn for each run. Validation covers requested dimensions, reciprocal edges, outer boundaries, connected corridors and all five spawn positions. The locally verified source is the unchanged `D:/amazing` checkout at `5454f3c`. The unpacked mazegenerator 2.1.0 distribution under Pacman.whl has a different API. See [project status](PROGRESS.md) for the pending assigned-package integration.
+The adapter calls the assigned `mazegenerator.MazeGenerator` constructor with `perfect=False` and validates the north/east/south/west wall masks from its `.maze` property. The first-stage seed is fixed by config, including zero, and later seeds are randomly drawn for each run. Validation covers dimensions, reciprocal edges, outer boundaries, connected corridors and the five spawns. When the provider's pattern blocks the preferred cell, an equally central open cell is used. Small boards may emit the provider's informational notice about omitting the pattern. See [project status](PROGRESS.md) for test evidence.
 
 ## Implementation
 
@@ -70,7 +73,7 @@ The window polls input, advances the engine at 120 Hz using elapsed monotonic ti
 
 ## Packaging
 
-Run `python package.py /path/to/assigned/mazegen-0.1.0-py3-none-any.whl` inside a virtual environment on each target platform. The ZIP includes launch scripts, prepared assets, config, offline wheels and play instructions. Use the same `--wheelhouse` input to reproduce the ZIP byte for byte. The output name identifies the platform and Python ABI. On that platform, use matching Python and launch.bat or launch.sh. The packaging script and a clean install still require verification. The private/unlisted upload requires publication authorization and artwork rights confirmation.
+Run `python package.py dist/mazegenerator-2.1.0-py3-none-any.whl` inside a virtual environment on each target platform. The ZIP includes launch scripts, prepared assets, config, offline wheels and play instructions. Use the same `--wheelhouse` input to reproduce the ZIP byte for byte. The output name identifies the platform and Python ABI. On that platform, use matching Python and launch.bat or launch.sh. The packaging script and a clean install still require verification. The private/unlisted upload requires publication authorization and artwork rights confirmation.
 
 ## Project Management
 

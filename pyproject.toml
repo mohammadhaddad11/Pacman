@@ -19,6 +19,9 @@ include = ["core*", "app*", "classic*", "adventure*"]
 app = ["art/*.png", "art/*.json"]
 adventure = ["art/*.png", "art/*.json"]
 
+[tool.mypy]
+exclude = "^Pacman[.]whl/"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

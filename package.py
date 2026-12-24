@@ -18,13 +18,14 @@ python_bin="${PYTHON:-python3}"
 .runtime/bin/python -m pip install --no-index --find-links wheels wheels/*.whl
 exec .runtime/bin/python pac-man.py config.json
 """
-LAUNCH_BAT = """@echo off
+LAUNCH_BAT = r"""@echo off
 cd /d "%~dp0"
 setlocal
 if not defined PYTHON set "PYTHON=python"
 "%PYTHON%" -m venv .runtime || exit /b 1
 for %%f in (wheels\*.whl) do (
-    .runtime\Scripts\python -m pip install --no-index --find-links wheels "%%f" || exit /b 1
+    .runtime\Scripts\python -m pip install --no-index --find-links wheels "%%f"
+    if errorlevel 1 exit /b 1
 )
 .runtime\Scripts\python pac-man.py config.json
 """
@@ -41,8 +42,8 @@ def add(archive: ZipFile, name: str, data: bytes,
 
 def build(wheel: Path, wheelhouse: Path | None) -> Path:
     """Package game source, licensed runtime wheels, and platform launchers."""
-    if not wheel.is_file() or not wheel.name.startswith("mazegen-"):
-        raise ValueError("Supply the assigned mazegen wheel file.")
+    if not wheel.is_file() or not wheel.name.startswith("mazegenerator-"):
+        raise ValueError("Supply the assigned mazegenerator wheel file.")
     if wheel.suffix != ".whl":
         raise ValueError("The supplied maze dependency must be a wheel.")
     target = ROOT / "dist"
@@ -54,14 +55,15 @@ def build(wheel: Path, wheelhouse: Path | None) -> Path:
         cache = Path(scratch)
         if wheelhouse is None:
             subprocess.run(
-                [sys.executable, "-m", "pip", "download", "--only-binary=:all:",
-                 "--dest", str(cache), f"pygame-ce=={pygame_version()}",
+                [sys.executable, "-m", "pip", "download",
+                 "--only-binary=:all:", "--dest", str(cache),
+                 f"pygame-ce=={pygame_version()}",
                  str(wheel)], check=True
             )
         else:
             import shutil
             for dependency in wheelhouse.glob("*.whl"):
-                if not dependency.name.startswith("mazegen-"):
+                if not dependency.name.startswith("mazegenerator-"):
                     shutil.copyfile(dependency, cache / dependency.name)
             shutil.copyfile(wheel, cache / wheel.name)
         wheels = sorted(cache.glob("*.whl"))
@@ -85,8 +87,9 @@ def build(wheel: Path, wheelhouse: Path | None) -> Path:
                     "Relic Run\n\nRun launch.bat on Windows or ./launch.sh "
                     "on Linux. Install the matching Python ABI first: "
                     f"{abi}. No internet is required by the launchers.\n\n"
-                    "Use arrows and Enter for menus. Move with WASD or arrows. "
-                    "Esc pauses. See README.md for config and controls.\n"
+                    "Use arrows and Enter for menus. "
+                    "Move with WASD or arrows. Esc pauses. "
+                    "See README.md for config and controls.\n"
                 )
                 add(archive, "PLAY.txt", help_text.encode())
                 add(archive, "launch.sh", LAUNCH_SH.encode(), executable=True)
@@ -108,8 +111,9 @@ def verify_environment(cache: Path, wheel: Path) -> None:
     """Resolve and validate the wheelhouse against the active platform."""
     env = {**os.environ, "PIP_DISABLE_PIP_VERSION_CHECK": "1"}
     subprocess.run(
-        [sys.executable, "-m", "pip", "install", "--dry-run", "--ignore-installed",
-         "--no-index", "--find-links", str(cache), "pygame-ce",
+        [sys.executable, "-m", "pip", "install", "--dry-run",
+         "--ignore-installed", "--no-index", "--find-links", str(cache),
+         "pygame-ce",
          str(cache / wheel.name)], check=True, env=env
     )
 
