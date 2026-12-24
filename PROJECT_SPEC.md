@@ -30,3 +30,7 @@ Use [ROADMAP.md](ROADMAP.md) for acceptance and [PROGRESS.md](PROGRESS.md) for c
 ## Isolated visual target
 
 M4 is paused for an independently runnable 7 × 7 visual target. The study has basic movement and uses the supplied sprite sheets. Integration requires visual approval. See [the prototype audit](prototypes/visual_target/ASSET_AUDIT.md).
+
+## Approved single-level pilot
+
+Moss Court is the approved visual foundation. Apply it to Classic stage one for review. Build wall sockets from generated maze edges and read gameplay only from immutable snapshots. Select player2.png for normal play and player1.png during existing Super Gum power. Expansion beyond this pilot requires separate approval.

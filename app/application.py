@@ -8,6 +8,7 @@ import pygame
 from app.board import Renderer
 from app.graphics import HEIGHT, WIDTH, rule
 from app.highscores import Score, Scores, valid_name
+from app.moss_court import MossCourt
 from app.screens import Screens
 from classic.renderer import ClassicRenderer
 from core.config import Config
@@ -64,6 +65,7 @@ class Application:
         self.renderer: Renderer = ClassicRenderer()
         self.mode = "Classic"
         self.name = self.message = ""
+        self.moss_court = MossCourt()
 
     def start(self, adventure: bool) -> None:
         """Build the selected mode and load the assigned maze provider."""
@@ -189,8 +191,10 @@ class Application:
         game = self.engine
         assert game is not None
         ui, screen = self.screens, self.screen
-        ui.gameplay(screen, game.snapshot(), self.renderer,
-                    self.mode, self.fixture)
+        view = game.snapshot()
+        use_court = self.mode == "Classic" and view.level == 1
+        ui.gameplay(screen, view, self.moss_court if use_court else
+                    self.renderer, self.mode, self.fixture)
         if game.phase is Phase.PAUSE:
             ui.modal(screen, "Paused", "The stage clock is stopped.")
             ui.option(screen, "Resume", 326, 337, 434, not self.pause_selected)

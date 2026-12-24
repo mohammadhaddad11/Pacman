@@ -1,8 +1,14 @@
 # Development status
 
-Updated 2026-12-24. **M1–M3 are complete. M4 is paused for visual approval.**
+Updated 2026-12-24. **M1–M3 are complete. The Moss Court foundation is approved. The playable Classic pilot awaits review.**
 
-## Isolated visual target — awaiting visual approval
+## Playable Classic pilot — awaiting review
+
+Classic stage one renders the approved Moss Court art over the assigned generator's actual wall edges. The normal configuration produced 15 × 11 cells, four enemies, four relics and 142 ordinary gems. The stowed-sword sheet serves normal play and the drawn-sword sheet follows the engine's power timer. The other stages and Adventure continue through their existing renderer.
+
+A scripted keyboard run in the normal fixed-step application loop cleared the level without cheats and entered stage two with 1,620 points and two lives. The [full frame](screenshots/moss-classic/classic-level-1.png) and [12.6-second recording](screenshots/moss-classic/classic-level-1.mp4) are 1100 × 740. The recording was decoded and checked at 378 frames, 30 fps. Pytest passed all 56 tests. Mypy passed on 38 files. Repository Flake8 reports the prior E501 in scripts/bake_geometry.py line 26. Broader rollout awaits user review.
+
+## Isolated visual target — earlier approval evidence
 
 Moss Court is a standalone 7 × 7 Pygame CE study. The [source audit and instructions](prototypes/visual_target/ASSET_AUDIT.md), [full-resolution frame](prototypes/visual_target/moss-court.png) and [5.5-second recording](prototypes/visual_target/occlusion.mp4) are ready for review. The central wall hides the legs on the rear pass. The character draws over its face on the return pass.
 

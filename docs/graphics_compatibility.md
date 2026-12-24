@@ -18,3 +18,7 @@ The game uses Python's monotonic clock and sleeps, and implements pathfinding, c
 ## Isolated Moss Court target
 
 The prototype uses the same candidate CLXV window, input-event, PNG-load, buffer-copy, alpha-composition and present mappings above. Held movement keys (`key.get_pressed`) correspond to a held-key table maintained by press and release hooks. Surface dimensions supply image bounds; MLX can retain dimensions at load time. Fractional PNG alpha on sprites, contact shadows and light needs software source-over composition in image buffers. Campus backend verification remains open. Materials, Arial lettering and scaling are prepared offline. Capture additionally pumps the event queue, serializes RGB pixels and saves a PNG for review.
+
+## Classic Moss Court pilot
+
+The pilot composes static ground, shadows, foot-anchored sprites and localized torch light with prepared PNG atlas blits. Sprite scaling, opacity falloff and material preparation run offline. Its runtime operations fall under the existing surface, fill, clipped-image copy and presentation mappings. Partial alpha still requires verification on the campus MLX backend.

@@ -54,3 +54,7 @@ The four panels in wall1.png supply clean, cracked, mossy and mineral-stained pa
 The top four cutouts in addons.png supply trailing vines and the bottom four supply rooted plants. The sheet was split at y=550 to preserve the vine tips. Sixteen placements attach to walls or root in already blocked ground. The runtime reuses the established wall and brute sprites, depth order, collision, original ground shadow mask and lighting.
 
 [Separate player study](scenery/player-study.png): the three rows show the existing player, player1.png with sword drawn and player2.png with sword stowed. The columns compare all four facings in idle and step poses at one ground point under the same light. Both elevated sheets expose more of the cap crown and shoulders and shorten the apparent torso compared with the existing poses. Their apparent camera angles are similar to each other. An exact elevation cannot be recovered from these cutouts. The existing player remains the default. Run `prepare_scenery.py` to repeat preparation, checks and both captures.
+
+## Classic stage-one asset use
+
+The playable pilot uses the approved four floor variants, directional wall sockets, trailing and rooted plants, crystal slime and hammer brute. The four engine enemies alternate these two silhouettes. Gold crystals identify corner relics. Both elevated sheets supply four facings and two walking poses. Player 2 carries the stowed sword and Player 1 draws it for Super Gum power. The local bake_classic.py script builds the app's scale-specific atlases from these registered assets.
