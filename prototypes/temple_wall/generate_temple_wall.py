@@ -85,91 +85,140 @@ def arrange_nodes(tree: Any) -> None:
         rows[column] = row + 1
 
 
+def relief(tree: Any, label: str, height: Any, distance: float,
+           strength: float, normal: Any = None) -> Any:
+    """Add one scale of relief to a material's shading normals."""
+    node = tree.nodes.new('ShaderNodeBump')
+    node.label = label
+    node.inputs['Distance'].default_value = distance
+    node.inputs['Strength'].default_value = strength
+    tree.links.new(height, node.inputs['Height'])
+    if normal is not None:
+        tree.links.new(normal, node.inputs['Normal'])
+    return node.outputs['Normal']
+
+
 def stone_material(name: str, tint: Vec3, moss: bool = True) -> Any:
-    """Shade brown-gray stone with erosion, mineral variation and moss."""
-    material = bpy.data.materials.new(name)
+    """Shade mineral deposits, fractured relief and moisture in the joints."""
+    material = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     material.diffuse_color = (*tint, 1.)
     material.use_nodes = True
     tree = material.node_tree
-    shader = tree.nodes.get('Principled BSDF')
-    output = tree.nodes.get('Material Output')
+    tree.nodes.clear()
+    shader = tree.nodes.new('ShaderNodeBsdfPrincipled')
+    output = tree.nodes.new('ShaderNodeOutputMaterial')
+    tree.links.new(shader.outputs['BSDF'], output.inputs['Surface'])
     position = tree.nodes.new('ShaderNodeTexCoord').outputs['Object']
-    mineral = texture(tree, position, 7., 2.)
-    grain = texture(tree, position, 160., 2.)
-    weather = texture(tree, position, 31., 3.)
-    moss_pattern = texture(tree, position, 7.5, 4.)
-    voronoi = tree.nodes.new('ShaderNodeTexVoronoi')
-    voronoi.feature = 'DISTANCE_TO_EDGE'
-    voronoi.inputs['Scale'].default_value = 15.
+    mineral = texture(tree, position, 9., 3.)
+    weather = texture(tree, position, 22., 3.)
+    grit = texture(tree, position, 123., 2.)
+    shelves = texture(tree, position, 12., 2.)
+
     warp = tree.nodes.new('ShaderNodeTexNoise')
-    warp.inputs['Scale'].default_value = 46.
-    warp.inputs['Detail'].default_value = 3.
+    warp.label = 'Offset fractured mineral boundaries'
+    warp.inputs['Scale'].default_value = 19.
+    warp.inputs['Detail'].default_value = 2.
     tree.links.new(position, warp.inputs['Vector'])
     bias = tree.nodes.new('ShaderNodeVectorMath')
     bias.operation = 'SCALE'
     tree.links.new(warp.outputs['Color'], bias.inputs[0])
-    bias.inputs['Scale'].default_value = .058
+    bias.inputs['Scale'].default_value = .097
     warped_position = tree.nodes.new('ShaderNodeVectorMath')
     warped_position.operation = 'ADD'
     tree.links.new(position, warped_position.inputs[0])
     tree.links.new(bias.outputs['Vector'], warped_position.inputs[1])
-    tree.links.new(warped_position.outputs['Vector'], voronoi.inputs['Vector'])
-    crevice = color_ramp(tree, voronoi.outputs['Distance'], [
-        (.010, (.34, .34, .34, 1.)), (.068, (1., 1., 1., 1.)),
+
+    fracture = tree.nodes.new('ShaderNodeTexVoronoi')
+    fracture.label = 'Broken seams in the mineral'
+    fracture.feature = 'DISTANCE_TO_EDGE'
+    fracture.inputs['Scale'].default_value = 11.
+    tree.links.new(warped_position.outputs['Vector'],
+                   fracture.inputs['Vector'])
+    boundaries = color_ramp(tree, fracture.outputs['Distance'], [
+        (.005, (.22, .22, .22, 1.)), (.047, (1., 1., 1., 1.)),
     ])
+    scar_mask = color_ramp(tree, weather, [
+        (.44, (0., 0., 0., 1.)), (.63, (1., 1., 1., 1.)),
+    ])
+    cracks = color_mix(tree, scar_mask, (1., 1., 1., 1.), boundaries)
+    chips = color_ramp(tree, shelves, [
+        (.34, (.18, .18, .18, 1.)), (.43, (.28, .28, .28, 1.)),
+        (.52, (.55, .55, .55, 1.)), (.57, (.73, .73, .73, 1.)),
+        (.66, (.91, .91, .91, 1.)),
+    ])
+
+    r, g, b = tint
     palette = color_ramp(tree, mineral, [
-        (.25, (*(channel * .49 for channel in tint), 1.)),
-        (.53, (*tint, 1.)),
-        (.77, (*(channel * 1.43 for channel in tint), 1.)),
+        (.28, (r * .40, g * .47, b * .42, 1.)),
+        (.48, (r * .79, g * .85, b * .89, 1.)),
+        (.59, (r * 1.12, g * 1.04, b * .92, 1.)),
+        (.72, (r * 1.49, g * 1.39, b * 1.24, 1.)),
+        (.81, (r * 1.76, g * 1.61, b * 1.40, 1.)),
     ])
-    stain = color_mix(tree, .47, palette, (.044, .032, .022, 1.))
-    stone = color_mix(tree, crevice, stain, palette)
+    patina = color_ramp(tree, weather, [
+        (.31, (.049, .047, .023, 1.)), (.55, (r * .91, g * .93, b * .95, 1.)),
+        (.72, (r * 1.58, g * 1.39, b * 1.26, 1.)),
+    ])
+    mineral_color = color_mix(tree, .42, palette, patina)
+    dark_seams = color_mix(tree, .52, mineral_color, (.025, .022, .012, 1.))
+    stone = color_mix(tree, cracks, dark_seams, mineral_color)
+
     edge = tree.nodes.new('ShaderNodeAttribute')
     edge.attribute_name = 'worn_edge'
-    edge_color = tuple(min(channel * 1.55 + .025, .42) for channel in tint)
-    stone = color_mix(tree, edge.outputs['Fac'], stone, (*edge_color, 1.))
-    damp = tree.nodes.new('ShaderNodeAttribute')
-    damp.attribute_name = 'joint_moisture'
-    spread = tree.nodes.new('ShaderNodeMath')
-    spread.operation = 'MULTIPLY_ADD'
-    tree.links.new(damp.outputs['Fac'], spread.inputs[0])
-    spread.inputs[1].default_value = .40
-    tree.links.new(moss_pattern, spread.inputs[2])
-    mask = color_ramp(tree, spread.outputs[0], [
-        (.625, (0., 0., 0., 1.)), (.765, (1., 1., 1., 1.)),
+    worn_color = color_ramp(tree, weather, [
+        (.35, (r * 1.17, g * 1.15, b * 1.11, 1.)),
+        (.60, (r * 1.90, g * 1.70, b * 1.41, 1.)),
+        (.77, (r * 2.20, g * 1.93, b * 1.54, 1.)),
     ])
-    growth = color_mix(tree, weather, (.012, .034, .004, 1.),
-                       (.098, .170, .016, 1.))
+    stone = color_mix(tree, edge.outputs['Fac'], stone, worn_color)
+
     ao = tree.nodes.new('ShaderNodeAmbientOcclusion')
-    ao.samples = 12
-    ao.inputs['Distance'].default_value = .14
-    surface = color_mix(tree, mask, stone, growth) if moss else stone
-    shadow = color_mix(tree, .46, surface, (.014, .010, .006, 1.))
+    ao.label = 'Contact shade from neighboring stones'
+    ao.samples = 16
+    ao.inputs['Distance'].default_value = .158
+    surface = stone
+    height = color_mix(tree, .27, chips, cracks)
+    if moss:
+        damp = tree.nodes.new('ShaderNodeAttribute')
+        damp.attribute_name = 'joint_moisture'
+        moss_noise = texture(tree, position, 18., 3.)
+        spread = tree.nodes.new('ShaderNodeMath')
+        spread.operation = 'MULTIPLY_ADD'
+        tree.links.new(damp.outputs['Fac'], spread.inputs[0])
+        spread.inputs[1].default_value = .51
+        tree.links.new(moss_noise, spread.inputs[2])
+        mask = color_ramp(tree, spread.outputs[0], [
+            (.648, (0., 0., 0., 1.)), (.824, (1., 1., 1., 1.)),
+        ])
+        growth = color_ramp(tree, weather, [
+            (.29, (.012, .021, .003, 1.)),
+            (.53, (.039, .073, .010, 1.)),
+            (.72, (.125, .185, .026, 1.)),
+        ])
+        surface = color_mix(tree, mask, stone, growth)
+        cushion = color_mix(tree, grit, (.48, .48, .48, 1.),
+                            (.87, .87, .87, 1.))
+        height = color_mix(tree, mask, height, cushion)
+    shadow = color_mix(tree, .64, surface, (.024, .023, .010, 1.))
     tree.links.new(color_mix(tree, ao.outputs['AO'], shadow, surface),
                    shader.inputs['Base Color'])
-    roughness = color_ramp(tree, grain, [
-        (.23, (.64, .64, .64, 1.)), (.78, (.96, .96, .96, 1.)),
+
+    roughness = color_ramp(tree, weather, [
+        (.26, (.66, .66, .66, 1.)), (.74, (.94, .94, .94, 1.)),
     ])
     tree.links.new(roughness, shader.inputs['Roughness'])
-    bump = tree.nodes.new('ShaderNodeBump')
-    bump.inputs['Strength'].default_value = .33
-    bump.inputs['Distance'].default_value = .010
-    tree.links.new(grain, bump.inputs['Height'])
-    tree.links.new(bump.outputs['Normal'], shader.inputs['Normal'])
-    displacement = tree.nodes.new('ShaderNodeDisplacement')
-    displacement.inputs['Scale'].default_value = .011
-    tree.links.new(color_mix(tree, .13, weather, crevice),
-                   displacement.inputs['Height'])
-    tree.links.new(displacement.outputs['Displacement'],
-                   output.inputs['Displacement'])
-    material.displacement_method = 'BUMP'
+    amount = .057 if moss else .027
+    worn = relief(tree, 'Stone shelves and eroded pits', height, amount, .55)
+    fissured = relief(tree, 'Fine eroded seams', cracks, .007, .27, worn)
+    normal = relief(tree, 'Mineral grit', grit, .006, .34, fissured)
+    tree.links.new(normal, shader.inputs['Normal'])
     arrange_nodes(tree)
     return material
 
 
 def solid(name: str, tint: Vec3, emission: float = 0.) -> Any:
     """Create a rough material with optional colored emission."""
-    material = bpy.data.materials.new(name)
+    material = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     material.diffuse_color = (*tint, 1.)
     material.use_nodes = True
     shader = material.node_tree.nodes.get('Principled BSDF')
@@ -562,11 +611,6 @@ def camera_and_lights(scene: Any, center: Vec3, canvas: tuple[int, int],
     scene.render.image_settings.color_mode = 'RGBA'
     scene.render.image_settings.color_depth = '8'
     scene.view_settings.view_transform = 'AgX'
-    scene.world = bpy.data.worlds.new(scene.name + ' ambient')
-    scene.world.use_nodes = True
-    sky = scene.world.node_tree.nodes.get('Background')
-    sky.inputs['Color'].default_value = (.57, .50, .40, 1.)
-    sky.inputs['Strength'].default_value = .12
     rig = bpy.data.collections.new('Orthographic camera and lighting')
     scene.collection.children.link(rig)
     data = bpy.data.cameras.new('124 x 74 ground projection')
@@ -578,20 +622,34 @@ def camera_and_lights(scene: Any, center: Vec3, canvas: tuple[int, int],
     camera.rotation_euler = (Vector(center) - camera.location).to_track_quat(
         '-Z', 'Y').to_euler()
     scene.camera = camera
+    light_wall(scene, center, rig)
+    return camera
+
+
+def light_wall(scene: Any, center: Vec3, rig: Any) -> None:
+    """Place warm grazing light and soft olive-brown fill."""
+    if scene.world is None:
+        scene.world = bpy.data.worlds.new(scene.name + ' ambient')
+    scene.world.use_nodes = True
+    sky = scene.world.node_tree.nodes.get('Background')
+    sky.inputs['Color'].default_value = (.52, .53, .38, 1.)
+    sky.inputs['Strength'].default_value = .095
     lamps = [
-        ('Warm raking key', (-3., -.55, 4.), 635, 1.85, (1., .79, .55)),
-        ('Soft reflected fill', (1., -2.7, 1.9), 105, 3., (.95, .79, .63)),
-        ('Soft golden edge', (2., 2., 3.), 272, 2.4, (1., .86, .63)),
+        ('Warm raking key', (-2.65, .35, 3.5), 560, 1.20, (1., .79, .53)),
+        ('Soft reflected fill', (1., -2.7, 1.9), 60, 3., (.84, .85, .64)),
+        ('Grazing amber edge', (-2.7, -2.1, 2.15), 108, .85, (1., .77, .51)),
+        ('Soft golden edge', (2.5, 2., 3.2), 320, 1.95, (1., .84, .56)),
     ]
     for name, offset, power, size, tint in lamps:
-        light = bpy.data.lights.new(name, 'AREA')
-        light.energy, light.size, light.color = power, size, tint
-        lamp = bpy.data.objects.new(name, light)
-        rig.objects.link(lamp)
+        lamp = rig.objects.get(name)
+        if lamp is None:
+            light = bpy.data.lights.new(name, 'AREA')
+            lamp = bpy.data.objects.new(name, light)
+            rig.objects.link(lamp)
+        lamp.data.energy, lamp.data.size, lamp.data.color = power, size, tint
         lamp.location = Vector(center) + Vector(offset)
         lamp.rotation_euler = (Vector(center) - lamp.location).to_track_quat(
             '-Z', 'Y').to_euler()
-    return camera
 
 
 def projection_check(scene: Any, camera: Any) -> dict[str, list[float]]:
@@ -641,6 +699,8 @@ def main() -> None:
     """Create the project and render the native and high-resolution views."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=Path(__file__).parent)
+    parser.add_argument('--source', type=Path,
+                        help='existing wall project to relight')
     parser.add_argument('--scale', type=int, default=5)
     parser.add_argument('--samples', type=int, default=48)
     args = parser.parse_args(sys.argv[sys.argv.index('--') + 1:]
@@ -649,16 +709,24 @@ def main() -> None:
         parser.error('--scale and --samples must be positive')
     folder = args.output.resolve()
     folder.mkdir(parents=True, exist_ok=True)
-    bpy.ops.wm.read_factory_settings(use_empty=True)
+    adjacent = Path(__file__).with_name('temple_wall_refined.blend')
+    source = args.source or adjacent
+    if args.source and not source.is_file():
+        parser.error(f'wall project does not exist: {source}')
+    reuse_wall = source.is_file()
+    if reuse_wall:
+        bpy.ops.wm.open_mainfile(filepath=str(source.resolve()))
+    else:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
     default_scene = bpy.context.scene
     stone = [
-        stone_material('Basalt / warm beige', (.189, .151, .109)),
-        stone_material('Basalt / brown-gray face', (.154, .124, .098)),
-        stone_material('Basalt / mineral-gray face', (.117, .110, .106)),
-        stone_material('Basalt / sandy ochre', (.169, .121, .073)),
-        stone_material('Basalt / damp umber', (.110, .082, .059)),
-        stone_material('Basalt / charcoal brown', (.088, .075, .063)),
+        stone_material('Basalt / warm beige', (.136, .116, .096)),
+        stone_material('Basalt / brown-gray face', (.119, .104, .087)),
+        stone_material('Basalt / mineral-gray face', (.085, .087, .084)),
+        stone_material('Basalt / sandy ochre', (.147, .112, .064)),
+        stone_material('Basalt / damp umber', (.096, .080, .057)),
+        stone_material('Basalt / charcoal brown', (.077, .067, .049)),
         stone_material('Basalt / deep olive-brown', (.077, .063, .037)),
     ]
     details = (
@@ -682,11 +750,20 @@ def main() -> None:
         ('Moss / olive-green', (.051, .104, .009)),
         ('Moss / shaded gold-green', (.039, .061, .006)),
     ]]
-    straight = build_straight(stone, details, greens, moss)
-    straight_view = make_scene(straight, (0., 0., .303), (412, 138),
-                               args.samples)
+    if reuse_wall:
+        straight_view = default_scene
+        straight_view.render.resolution_x = 412
+        straight_view.render.resolution_y = 138
+        collections = straight_view.collection.children
+        rig = collections['Orthographic camera and lighting']
+        light_wall(straight_view, (0., 0., .303), rig)
+        projection_check(straight_view, straight_view.camera)
+    else:
+        straight = build_straight(stone, details, greens, moss)
+        straight_view = make_scene(straight, (0., 0., .303), (412, 138),
+                                   args.samples)
+        bpy.data.scenes.remove(default_scene)
     bpy.context.window.scene = straight_view
-    bpy.data.scenes.remove(default_scene)
     for area in bpy.context.screen.areas:
         if area.type == 'VIEW_3D':
             area.spaces.active.region_3d.view_perspective = 'CAMERA'
