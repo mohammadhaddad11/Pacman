@@ -18,6 +18,8 @@ PITCH = asin(STEP_Y / STEP_X)
 WIDTH = .59
 Vec3 = tuple[float, float, float]
 TOP = .613
+# Mesh extents of the approved-size prototype, including its worn edges.
+WALL_BOUNDS = ((-1.503, 1.503), (-.311, .312), (-.030, .629))
 
 
 def clamp(value: float) -> float:
@@ -92,9 +94,9 @@ def stone_material(name: str, tint: Vec3, moss: bool = True) -> Any:
     shader = tree.nodes.get('Principled BSDF')
     output = tree.nodes.get('Material Output')
     position = tree.nodes.new('ShaderNodeTexCoord').outputs['Object']
-    mineral = texture(tree, position, 7., 4.)
-    grain = texture(tree, position, 188., 2.)
-    weather = texture(tree, position, 31., 4.)
+    mineral = texture(tree, position, 7., 2.)
+    grain = texture(tree, position, 160., 2.)
+    weather = texture(tree, position, 31., 3.)
     moss_pattern = texture(tree, position, 7.5, 4.)
     voronoi = tree.nodes.new('ShaderNodeTexVoronoi')
     voronoi.feature = 'DISTANCE_TO_EDGE'
@@ -116,24 +118,28 @@ def stone_material(name: str, tint: Vec3, moss: bool = True) -> Any:
         (.010, (.34, .34, .34, 1.)), (.068, (1., 1., 1., 1.)),
     ])
     palette = color_ramp(tree, mineral, [
-        (.25, (*(channel * .29 for channel in tint), 1.)),
+        (.25, (*(channel * .49 for channel in tint), 1.)),
         (.53, (*tint, 1.)),
-        (.77, (*(channel * 1.65 for channel in tint), 1.)),
+        (.77, (*(channel * 1.43 for channel in tint), 1.)),
     ])
     stain = color_mix(tree, .47, palette, (.044, .032, .022, 1.))
     stone = color_mix(tree, crevice, stain, palette)
+    edge = tree.nodes.new('ShaderNodeAttribute')
+    edge.attribute_name = 'worn_edge'
+    edge_color = tuple(min(channel * 1.55 + .025, .42) for channel in tint)
+    stone = color_mix(tree, edge.outputs['Fac'], stone, (*edge_color, 1.))
     damp = tree.nodes.new('ShaderNodeAttribute')
     damp.attribute_name = 'joint_moisture'
     spread = tree.nodes.new('ShaderNodeMath')
     spread.operation = 'MULTIPLY_ADD'
     tree.links.new(damp.outputs['Fac'], spread.inputs[0])
-    spread.inputs[1].default_value = .28
+    spread.inputs[1].default_value = .40
     tree.links.new(moss_pattern, spread.inputs[2])
     mask = color_ramp(tree, spread.outputs[0], [
-        (.562, (0., 0., 0., 1.)), (.668, (1., 1., 1., 1.)),
+        (.625, (0., 0., 0., 1.)), (.765, (1., 1., 1., 1.)),
     ])
-    growth = color_mix(tree, weather, (.010, .019, .003, 1.),
-                       (.115, .151, .013, 1.))
+    growth = color_mix(tree, weather, (.012, .034, .004, 1.),
+                       (.098, .170, .016, 1.))
     ao = tree.nodes.new('ShaderNodeAmbientOcclusion')
     ao.samples = 12
     ao.inputs['Distance'].default_value = .14
@@ -146,13 +152,13 @@ def stone_material(name: str, tint: Vec3, moss: bool = True) -> Any:
     ])
     tree.links.new(roughness, shader.inputs['Roughness'])
     bump = tree.nodes.new('ShaderNodeBump')
-    bump.inputs['Strength'].default_value = .43
+    bump.inputs['Strength'].default_value = .33
     bump.inputs['Distance'].default_value = .010
     tree.links.new(grain, bump.inputs['Height'])
     tree.links.new(bump.outputs['Normal'], shader.inputs['Normal'])
     displacement = tree.nodes.new('ShaderNodeDisplacement')
-    displacement.inputs['Scale'].default_value = .017
-    tree.links.new(color_mix(tree, .16, weather, crevice),
+    displacement.inputs['Scale'].default_value = .011
+    tree.links.new(color_mix(tree, .13, weather, crevice),
                    displacement.inputs['Height'])
     tree.links.new(displacement.outputs['Displacement'],
                    output.inputs['Displacement'])
@@ -177,22 +183,31 @@ def solid(name: str, tint: Vec3, emission: float = 0.) -> Any:
 def groove(u: float, v: float, cyan: bool) -> tuple[float, int]:
     """Shape an integral stone frame and return the appropriate face slot."""
     square = max(abs(u), abs(v))
-    rim = .015 * (1 - ramp(abs(square - .172), .008, .023))
-    bed = -.029 * (1 - ramp(square, .134, .158))
-    kerf = -.008 * (1 - ramp(abs(square - .200), .003, .009))
+    rim = .015 * (1 - ramp(abs(square - .174), .012, .018))
+    bed = -.033 * (1 - ramp(square, .143, .155))
+    kerf = -.009 * (1 - ramp(abs(square - .201), .003, .007))
     if cyan:
         small_square = max(abs(u + .012), abs(v - .009))
         glyph = 1 - ramp(abs(small_square - .091), .004, .009)
         spiral = max(abs(u + .011), abs(v - .010))
-        inner = (1 - ramp(abs(spiral - .046), .003, .009))
+        inner = (1 - ramp(abs(spiral - .046), .004, .010))
         inner *= ramp(u + v, -.044, -.014)
         line = max(glyph, inner)
-        slot = 1 if line > .52 else 3 if square < .147 else 0
+        slot = 3 if square < .148 else 0
+        if line > .52:
+            slot = 6 if inner > .52 else 1
+        elif .164 < square < .183:
+            slot = 5
         return bed + rim + kerf - .006 * line, slot
     cross = min(abs(u - v), abs(u + v)) / sqrt(2)
     mark = (1 - ramp(cross, .007, .015)) * (1 - ramp(square, .100, .118))
     inset = bed + rim + kerf + .020 * mark
-    return inset, 4 if mark > .46 else 2 if square < .147 else 0
+    slot = 2 if square < .148 else 0
+    if mark > .46:
+        slot = 4
+    elif .164 < square < .183:
+        slot = 5
+    return inset, slot
 
 
 def stone_mesh(collection: Any, name: str, center: Vec3, size: Vec3,
@@ -200,15 +215,23 @@ def stone_mesh(collection: Any, name: str, center: Vec3, size: Vec3,
                engraving: str = '') -> Any:
     """Build a watertight, individually chipped block with optional relief."""
     half = tuple(value / 2 for value in size)
-    radius = min(half) * rng.uniform(.35, .50)
+    radius = min(half) * rng.uniform(.19, .29)
     inner = [value - radius for value in half]
-    density = 212 if engraving else 43
+    density = 218 if engraving else 64
     cuts = tuple(max(8, round(value * density)) for value in size)
     seed = Vector(tuple(rng.uniform(-70., 70.) for _ in range(3)))
     chips = [(Vector(tuple(rng.uniform(-h, h) for h in half)),
-              rng.uniform(.033, .080), rng.uniform(.015, .035))
-             for _ in range(15)]
+              rng.uniform(.019, .065), rng.uniform(.009, .027))
+             for _ in range(8)]
+    edge_chips = [
+        (Vector((rng.uniform(-.84, .84) * half[0], side * half[1],
+                 half[2] * rng.uniform(.83, 1.04))),
+         rng.uniform(.021, .042), rng.uniform(.012, .027))
+        for side in (-1, 1)
+    ]
+    tilt = rng.uniform(-.028, .028)
     vertices: list[Vec3] = []
+    wear: list[float] = []
     indices: dict[tuple[int, ...], int] = {}
     faces: list[tuple[int, ...]] = []
     detail_faces: dict[int, int] = {}
@@ -221,30 +244,32 @@ def stone_mesh(collection: Any, name: str, center: Vec3, size: Vec3,
                            for i, n, h in zip(key, cuts, half)))
         box = Vector(tuple(max(-h, min(h, coord))
                            for h, coord in zip(inner, raw)))
-        normal = (raw - box).normalized()
-        point = box + radius * normal
-        shape = noise.noise_vector(seed + point * 6.8)[0]
-        offset = shape * (.032 if size[2] < .20 else .027)
-        offset += noise.noise_vector(seed + point * 17.3)[2] * .008
-        offset += noise.noise_vector(seed + point * 32)[1] * .007
-        distances, _ = noise.voronoi(seed + point * 15)
-        crack = 1. - ramp(distances[1] - distances[0], .008, .072)
-        offset -= crack * .004
-        bevel = 1. - max(abs(value) for value in normal)
-        offset -= bevel * .13 * max(
-            0., noise.noise_vector(seed + point * 17)[2])
+        delta = raw - box
+        normal = delta.normalized()
+        # A near-planar chamfer keeps the broad dressed faces rectangular.
+        bevel_length = sum(abs(value) ** 1.25 for value in delta) ** .8
+        point = box + delta * (radius / bevel_length)
+        chamfer = 1. - max(abs(value) for value in normal)
+        weathering = noise.noise_vector(seed + point * 7.4)
+        offset = weathering[0] * .014 + weathering[1] * chamfer * .019
+        offset += noise.noise_vector(seed + point * 27)[1] * .0035
         for origin, width, amount in chips:
             offset -= amount * exp(-((point - origin).length / width) ** 2)
+        fresh_edge = 0.
+        for origin, width, amount in edge_chips:
+            distance = (point - origin).length / width
+            offset -= amount * (1 - ramp(distance, .23, 1.))
+            shoulder = 1. - ramp(abs(distance - .72), .10, .28)
+            fresh_edge = max(fresh_edge, shoulder * .34)
+        point.z += tilt * point.x
+        profile = 1.
         if engraving and key[2] == cuts[2]:
             depth, _ = groove(raw.x, raw.y, engraving == 'cyan')
-            offset *= .16 + .84 * ramp(max(abs(raw.x), abs(raw.y)), .196, .234)
+            profile = .12 + .88 * ramp(max(abs(raw.x), abs(raw.y)), .21, .25)
             point.z += depth
-        point += normal * offset
-        # Keep the original span and cap envelope through the end chips.
-        for axis, bound in enumerate((1.503, .312)):
-            world = center[axis] + point[axis]
-            excess = max(0., abs(world) - bound)
-            point[axis] -= excess if world > 0 else -excess
+        point += normal * (offset * profile)
+        burnish = ramp(chamfer, .025, .22) * ramp(weathering[2], -.55, .34)
+        wear.append(max(burnish * .74, fresh_edge) * profile)
         indices[key] = len(vertices)
         vertices.append((point.x, point.y, point.z))
         return indices[key]
@@ -281,23 +306,30 @@ def stone_mesh(collection: Any, name: str, center: Vec3, size: Vec3,
         face.use_smooth = True
     for face_index, slot in detail_faces.items():
         mesh.polygons[face_index].material_index = slot
+    edge = mesh.attributes.new('worn_edge', 'FLOAT', 'POINT')
+    edge.data.foreach_set('value', wear)
     moisture = mesh.attributes.new('joint_moisture', 'FLOAT', 'POINT')
     patches = [
-        (-1.03, -.08, TOP, .29), (.87, -.23, TOP - .025, .27),
-        (-.40, -.24, TOP - .21, .16), (.68, -.25, TOP - .34, .16),
-        (1.42, .20, TOP, .15), (-1.42, -.27, .09, .13),
-        (.04, .07, TOP, .20), (-.68, -.29, .18, .12),
+        (-.90, -.025, TOP, .075, .17, .064),
+        (-.57, -.192, TOP - .064, .048, .10, .119),
+        (.89, -.161, TOP - .040, .078, .118, .133),
+        (.20, .002, TOP, .135, .056, .042),
+        (.54, -.207, TOP - .093, .055, .08, .11),
+        (-.68, -.248, .211, .21, .064, .049),
+        (.44, -.247, .423, .19, .064, .053),
+        (.73, -.242, .214, .105, .064, .049),
+        (-1.17, -.247, .105, .044, .071, .091),
     ]
     for item, position in zip(moisture.data, vertices):
         x, y, z = (p + c for p, c in zip(position, center))
         item.value = max(
-            exp(-((x - px) / reach) ** 2 - ((y - py) / reach) ** 2
-                - ((z - pz) / .16) ** 2)
-            for px, py, pz, reach in patches)
+            exp(-((x - px) / rx) ** 2 - ((y - py) / ry) ** 2
+                - ((z - pz) / rz) ** 2)
+            for px, py, pz, rx, ry, rz in patches)
         if engraving:
             local_x, local_y, _ = position
             distance = max(abs(local_x), abs(local_y))
-            item.value *= ramp(distance, .185, .235)
+            item.value *= ramp(distance, .205, .246)
     if engraving:
         obj['engraving'] = engraving
     return obj
@@ -309,12 +341,14 @@ def masonry(collection: Any, name: str, intervals: list[tuple[float, float]],
             carvings: dict[int, str] | None = None) -> None:
     """Lay an irregular course between the established end sockets."""
     for index, (start, end) in enumerate(intervals):
-        span = end - start - rng.uniform(.014, .026)
-        across = width + rng.uniform(-.021, .012)
+        tight = name.endswith(('coping', 'capstone'))
+        gap = rng.uniform(.006, .013) if tight else rng.uniform(.012, .022)
+        span = end - start - gap
+        across = width + rng.uniform(-.008, .006)
         style = (carvings or {}).get(index, '')
         suffix = f' - {style} relief' if style else ''
         stone_mesh(collection, f'{name} {index+1:02d}{suffix}',
-                   ((start + end) / 2, y + rng.uniform(-.011, .011),
+                   ((start + end) / 2, y + rng.uniform(-.004, .004),
                     z + rng.uniform(-.006, .006)),
                    (span, across, height * rng.uniform(.97, 1.03)),
                    (rng.choice(palette), *details), rng, style)
@@ -412,8 +446,8 @@ def moss_tufts(collection: Any, materials: list[Any], rng: Random) -> None:
     faces: list[tuple[int, ...]] = []
     slots: list[int] = []
     for x, y, rx, ry, count in [
-        (-.89, .059, .21, .16, 134), (.87, -.217, .23, .086, 170),
-        (.28, .03, .19, .048, 65), (1.45, .12, .07, .14, 44),
+        (-.90, .005, .065, .12, 92), (.88, -.206, .085, .075, 113),
+        (.32, .005, .13, .032, 46), (-.57, -.235, .043, .05, 35),
     ]:
         for _ in range(count):
             px, py = rng.gauss(x, .48 * rx), rng.gauss(y, .48 * ry)
@@ -435,9 +469,9 @@ def moss_tufts(collection: Any, materials: list[Any], rng: Random) -> None:
             center, normal = max(hits, key=lambda hit: hit[0].z)
             if normal.z < .25:
                 continue
-            a = rng.uniform(.004, .013)
+            a = rng.uniform(.0035, .010)
             b = a * rng.uniform(.61, 1.30)
-            high = rng.uniform(.003, .012)
+            high = rng.uniform(.002, .008)
             base = len(vertices)
             phase = rng.uniform(0., 2 * pi)
             verts = []
@@ -464,17 +498,36 @@ def moss_tufts(collection: Any, materials: list[Any], rng: Random) -> None:
         face.use_smooth = True
 
 
+def register_stone_envelope(collection: Any) -> None:
+    """Fit the new cut stone to the previous wall's measured envelope."""
+    stones = [(obj, obj.location.copy()) for obj in collection.objects]
+    for axis, (lower, upper) in enumerate(WALL_BOUNDS):
+        points = [origin[axis] + vertex.co[axis] for obj, origin in stones
+                  for vertex in obj.data.vertices]
+        minimum, maximum = min(points), max(points)
+        scale = (upper - lower) / (maximum - minimum)
+        for obj, origin in stones:
+            for vertex in obj.data.vertices:
+                value = origin[axis] + vertex.co[axis]
+                mapped = lower + (value - minimum) * scale
+                vertex.co[axis] = mapped - origin[axis]
+    for obj, _ in stones:
+        obj.data.update()
+
+
 def build_straight(stone: list[Any], details: tuple[Any, ...],
                    greens: list[Any], moss: list[Any]) -> Any:
     """Rework the same three-cell straight as broad, staggered masonry."""
     straight = bpy.data.collections.new('Straight | three cell span')
     rng = Random(61042)
     for label, z, height, breaks in [
-        ('Footing', .107, .226, [-1.5, -.85, -.24, .33, .87, 1.5]),
-        ('Ashlar', .316, .219, [-1.5, -1.16, -.53, .07, .60, 1.12, 1.5]),
+        ('Footing', .107, .226,
+         [-1.5, -1.10, -.73, -.31, .06, .47, .79, 1.12, 1.5]),
+        ('Ashlar', .316, .219,
+         [-1.5, -1.31, -.91, -.49, -.12, .26, .64, .99, 1.30, 1.5]),
     ]:
         masonry(straight, label, list(zip(breaks, breaks[1:])), z, height,
-                WIDTH - .065, 0., stone[2:], details, rng)
+                WIDTH - .065, 0., stone[2:6], details, rng)
     # Low, set-back stones close the deep horizontal bed joints.
     core = [(-1.46, -.52), (-.52, .47), (.47, 1.46)]
     masonry(straight, 'Recessed bedding stone', core, .240, .44,
@@ -483,14 +536,15 @@ def build_straight(stone: list[Any], details: tuple[Any, ...],
             .520, .186, WIDTH, 0., stone[:3], details, rng,
             {0: 'carved', 1: 'cyan'})
     front = [(-.90, -.57), (-.57, -.19), (-.19, .19), (.19, .54), (.54, .89)]
-    back = [(-.90, -.56), (-.56, -.30), (-.30, .01), (.01, .43), (.43, .89)]
+    back = [(-.90, -.56), (-.56, -.30), (-.30, .01), (.01, .40), (.40, .89)]
     for label, blocks, y in [('Front coping', front, -.143),
                              ('Back coping', back, .143)]:
         masonry(straight, label, blocks, .523, .175, .294,
-                y, stone[:3], details, rng)
+                y, stone[:4] if y < 0 else stone[1:4], details, rng)
+    register_stone_envelope(straight)
     moss_tufts(straight, moss, rng)
     vine(straight, 'Ivy at cyan cap', .86, .072, .429, greens, rng)
-    vine(straight, 'Ivy on the center seam', -.57, .035, .224, greens, rng)
+    vine(straight, 'Ivy on the center seam', -.57, .024, .181, greens, rng)
     return straight
 
 
@@ -599,29 +653,33 @@ def main() -> None:
     bpy.context.preferences.filepaths.save_version = 0
     default_scene = bpy.context.scene
     stone = [
-        stone_material('Basalt / warm worn face', (.161, .127, .091)),
-        stone_material('Basalt / brown-gray face', (.147, .121, .098)),
-        stone_material('Basalt / mineral-gray face', (.132, .115, .099)),
-        stone_material('Basalt / damp umber', (.094, .069, .045)),
+        stone_material('Basalt / warm beige', (.189, .151, .109)),
+        stone_material('Basalt / brown-gray face', (.154, .124, .098)),
+        stone_material('Basalt / mineral-gray face', (.117, .110, .106)),
+        stone_material('Basalt / sandy ochre', (.169, .121, .073)),
+        stone_material('Basalt / damp umber', (.110, .082, .059)),
+        stone_material('Basalt / charcoal brown', (.088, .075, .063)),
         stone_material('Basalt / deep olive-brown', (.077, .063, .037)),
     ]
     details = (
-        solid('Cyan mineral inlay', (.023, .29, .36), 1.48),
+        solid('Cyan mineral inlay', (.023, .27, .34), 1.53),
         stone_material('Weathering in carved recess', (.073, .055, .039),
                        moss=False),
         stone_material('Oxidized setting', (.049, .075, .066), moss=False),
-        stone_material('Worn raised mark', (.155, .121, .085), moss=False),
+        stone_material('Worn raised mark', (.169, .131, .091), moss=False),
+        stone_material('Dressed frame bevel', (.200, .155, .110), moss=False),
+        solid('Cyan inner cut', (.025, .32, .39), 1.88),
     )
     greens = [make_leaf(solid(name, tint)) for name, tint in [
         ('Ivy stems', (.075, .056, .017)),
-        ('Ivy / fresh tips', (.128, .162, .020)),
-        ('Ivy / olive leaf', (.073, .112, .013)),
+        ('Ivy / fresh tips', (.109, .168, .021)),
+        ('Ivy / olive leaf', (.063, .121, .014)),
         ('Ivy / shaded leaf', (.037, .068, .007)),
         ('Ivy / veins', (.154, .176, .027)),
     ]]
     moss = [solid(name, tint) for name, tint in [
-        ('Moss / green tips', (.104, .135, .014)),
-        ('Moss / olive-green', (.063, .093, .008)),
+        ('Moss / green tips', (.091, .157, .017)),
+        ('Moss / olive-green', (.051, .104, .009)),
         ('Moss / shaded gold-green', (.039, .061, .006)),
     ]]
     straight = build_straight(stone, details, greens, moss)

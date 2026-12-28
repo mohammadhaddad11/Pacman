@@ -1,6 +1,6 @@
 # Procedural temple wall review
 
-The revised straight wall follows the interior masonry between the two engraved caps in the lower middle of `Assets/lvl1/pac1.png`. The two ashlar courses are staggered, with a split coping course between the framed end blocks. Moss cushions and loose ivy leaves are editable geometry, and the engravings are cut into separate capstone meshes.
+The revised straight wall follows the interior masonry between the two engraved caps in the lower middle of `Assets/lvl1/pac1.png`. Two courses of short, staggered ashlar support the close-set split coping. Angular chamfers and localized chisel nicks catch the light, and the recessed end frames carry a raised stone mark and a cyan inlay. Moss cushions and loose ivy leaves are editable geometry, and the engravings are cut into separate capstone meshes.
 
 | Review file | Contents |
 | --- | --- |
@@ -9,7 +9,7 @@ The revised straight wall follows the interior masonry between the two engraved 
 | `straight_refined_rgba.png` | 2060 × 690 transparent close-up |
 | `straight_refined_124x74.png` | 412 × 138 transparent preview. View at 100% zoom. |
 
-The straight still spans three cells, with a nominal cap width of 0.59 cells. The measured rise above the ground anchor is about 62 px, up from 44 px. The camera elevation is 36.64°. +X projects 124 px right per cell, and −Y projects 74 px down per cell on the ground. The high-resolution PNG uses an integer 5× render scale. The comparison crop is the rectangle `(450, 555, 782, 682)` in the 1672 × 941 reference. The two views are scaled to comparable wall spans in the panel.
+The straight still spans three cells, with a nominal cap width of 0.59 cells. The wall retains the roughly 62 px rise and registered mesh envelope from the previous revision. The camera elevation is 36.64°. +X projects 124 px right per cell, and −Y projects 74 px down per cell on the ground. The high-resolution PNG uses an integer 5× render scale. The comparison crop is the rectangle `(450, 555, 782, 682)` in the 1672 × 941 reference. The two views are scaled to comparable wall spans in the panel.
 
 Run from the repository root in PowerShell.
 
