@@ -1,19 +1,20 @@
-# Procedural temple wall prototype
+# Procedural temple wall review
 
-The reference is the interior masonry in `Assets/lvl1/pac1.png`. The project uses original mesh geometry and procedural materials. It requires Blender and has no external texture dependencies.
+The revised straight wall follows the interior masonry between the two engraved caps in the lower middle of `Assets/lvl1/pac1.png`. The two ashlar courses are staggered, with a split coping course between the framed end blocks. Moss cushions and loose ivy leaves are editable geometry, and the engravings are cut into separate capstone meshes.
 
-Open `temple_wall.blend` in Blender. The **01 Straight** and **02 Corner** scenes expose the separate stone meshes, carved capstones, plants, materials and light rigs. The **03 Native scale preview** scene links the same masonry for a side-by-side review.
+| Review file | Contents |
+| --- | --- |
+| `temple_wall_refined.blend` | Editable straight wall, materials, three-light rig and calibrated camera |
+| `straight_reference_comparison.png` | Side-by-side comparison with an enlarged crop from `pac1.png` |
+| `straight_refined_rgba.png` | 2060 × 690 transparent close-up |
+| `straight_refined_124x74.png` | 412 × 138 transparent preview. View at 100% zoom. |
 
-- `straight_rgba.png` is 2060 × 590.
-- `corner_rgba.png` is 1640 × 1260.
-- `preview_124x74.png` is a 756 × 244 canvas rendered at game scale. View it at 100% zoom.
+The straight still spans three cells, with a nominal cap width of 0.59 cells. The measured rise above the ground anchor is about 62 px, up from 44 px. The camera elevation is 36.64°. +X projects 124 px right per cell, and −Y projects 74 px down per cell on the ground. The high-resolution PNG uses an integer 5× render scale. The comparison crop is the rectangle `(450, 555, 782, 682)` in the 1672 × 941 reference. The two views are scaled to comparable wall spans in the panel.
 
-The camera maps +X to screen-right at 124 px per world unit and −Y to screen-down at 74 px per unit on the ground, matching `app/wall_runs.py`. Its orthographic elevation is 36.64°. Nominal cap width is 0.59 cells, and the wall rises about 44 px above its ground anchor. The straight covers three world cells. The 90-degree return covers two in each direction along its centerlines. The camera and its ground registration are recorded in each scene. The transparent high-resolution PNGs use a 5× integer render scale.
-
-Run the generator from the repository root in PowerShell.
+Run from the repository root in PowerShell.
 
 ```powershell
 & 'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe' -b --python-exit-code 1 --python 'prototypes/temple_wall/generate_temple_wall.py'
 ```
 
-Arguments after `--` accept `--output`, `--scale` and `--samples`. Defaults are the script directory, 5× and 32 Cycles samples. The preview always renders at native scale with at least 48 samples.
+Options after `--` accept `--output`, `--scale` and `--samples`. Defaults are the script directory, 5×, and 48 Cycles samples. The generator renders the revised straight wall only. The initial straight and corner previews are archived alongside it and in checkpoint `a938daa`.
