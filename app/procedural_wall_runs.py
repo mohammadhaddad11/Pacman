@@ -71,8 +71,8 @@ def intervals(left: int, right: int, target: int, salt: int
 
 
 def minimum_cap_length(step: int) -> int:
-    """Reserve about 0.22 world cells along either projected axis."""
-    return 17 if step == 24 else 28
+    """Reserve at least 0.27 world cells on both projected axes."""
+    return 20 if step == 24 else 34
 
 
 def paired_segments(left: int, stop: int, step: int, phase: int
@@ -265,7 +265,7 @@ class ProceduralWallRuns(WallRuns[AtlasPart]):
             right = min(rect.right, ox+sample.right)
             if left < right:
                 patch = (left-rect.x, 0, right-left, rect.h)
-                backing.fill((81, 72, 57, 255), patch)
+                backing.fill((85, 73, 81, 255), patch)
         self.add(depth, backing, rect)
 
     def detail(self, depth: int, point: Point, variant: int) -> None:

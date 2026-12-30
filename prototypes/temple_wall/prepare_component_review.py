@@ -85,6 +85,50 @@ def plan(folder: Path, full_board: bool = False) -> None:
         pygame.display.quit()
 
 
+RGB = tuple[int, int, int]
+NEUTRAL: RGB = (0x8C, 0x77, 0x78)
+ILLUMINATED: RGB = (0xCB, 0xA6, 0x7C)
+SHADOWED: RGB = (0x73, 0x64, 0x70)
+MOSS: RGB = (0x5D, 0x5C, 0x12)
+
+
+def stone_tone(luma: float) -> RGB:
+    """Map Blender's rendered sRGB luminance through the art references."""
+    points: tuple[tuple[int, RGB], ...] = (
+        (0, (0, 0, 0)), (52, (48, 42, 47)), (78, (76, 65, 74)),
+        (105, SHADOWED), (128, NEUTRAL), (150, ILLUMINATED),
+        (255, (255, 245, 223)),
+    )
+    for (lo, a), (hi, b) in zip(points, points[1:]):
+        if luma <= hi:
+            w = (luma-lo)/(hi-lo)
+            red, green, blue = (round(x+(y-x)*w) for x, y in zip(a, b))
+            return red, green, blue
+    return points[-1][1]
+
+
+def grade(part: Image.Image, kind: int) -> Image.Image:
+    """Grade final rendered RGB while retaining material detail and alpha."""
+    pixels = bytearray(part.tobytes())
+    for i in range(0, len(pixels), 4):
+        r, g, b, alpha = pixels[i:i+4]
+        if not alpha or (g-r > 13 and b-r > 12):
+            continue
+        luma = .2126*r + .7152*g + .0722*b
+        stone = stone_tone(luma)
+        moss = (1. if kind in (5, 6) else
+                min(1., max(0., (g-r+3)/10), max(0., (.73-b/max(g, 1))*8)))
+        delta = luma-81
+        foliage = MOSS[0]+delta*.83, MOSS[1]+delta*.85, MOSS[2]+delta*.37
+        # Retain local mineral color differences around the graded ramp.
+        source = (r-g-luma*.075, g-r+luma*.075, b-g+luma*.19)
+        for channel in range(3):
+            rock = stone[channel]+source[channel]*.19
+            value = rock*(1-moss)+foliage[channel]*moss
+            pixels[i+channel] = max(0, min(255, round(value)))
+    return Image.frombytes('RGBA', part.size, bytes(pixels))
+
+
 def pack(folder: Path, full_board: bool = False) -> None:
     """Pack the transparent PNGs without scaling or changing registration."""
     keys = json.loads((folder/REQUESTS).read_text(encoding='utf-8'))
@@ -100,7 +144,7 @@ def pack(folder: Path, full_board: bool = False) -> None:
             l, t, r, b = bounds
             assert 0 < l < r < FRAME and 0 < t < b < FRAME, key
             x, y = i % cols * FRAME, i // cols * FRAME
-            page.paste(part.crop(bounds), (x, y))
+            page.paste(grade(part.crop(bounds), int(key[0])), (x, y))
             regions[name] = [x, y, r-l, b-t, l-FRAME//2, t-FRAME//2]
     target = folder/'full-board-components' if full_board else ATLAS
     page.save(target.with_suffix('.png'))
