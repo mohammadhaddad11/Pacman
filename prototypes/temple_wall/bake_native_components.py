@@ -22,6 +22,9 @@ RISE = sqrt(STEP_X**2 - STEP_Y**2)
 def match_surround() -> None:
     """Bring the approved stone recipe toward the surround's darker hues."""
     for material in bpy.data.materials:
+        if material.name.startswith('Cyan '):
+            bsdf = material.node_tree.nodes.get('Principled BSDF')
+            bsdf.inputs['Emission Strength'].default_value *= 1.16
         if not material.name.startswith('Basalt /'):
             continue
         tree = material.node_tree
@@ -32,7 +35,7 @@ def match_surround() -> None:
         glaze.label = 'Warm gray-brown exterior mineral glaze'
         glaze.blend_type = 'MULTIPLY'
         glaze.inputs[0].default_value = 1.
-        glaze.inputs[2].default_value = (.74, .735, .70, 1.)
+        glaze.inputs[2].default_value = (.73, .70, .64, 1.)
         glaze.location = (shader.location.x-235, shader.location.y-130)
         tree.links.new(source, glaze.inputs[1])
         tree.links.new(glaze.outputs[0], base)
@@ -69,7 +72,7 @@ def dress_cap(group: Any, source: Any, key: list[int]) -> float:
     # The mesh itself stops short of both pitch boundaries. Light can reach
     # the recessed joints between the independently rendered silhouettes.
     w, d = (wide-1.45)/STEP_X, (deep-1.5)/STEP_Y
-    thickness = .113
+    thickness = .140
     names = ('short', 'medium', 'long')
     seed = 5711+axis*661+family*341+variant*197+wide*11+deep
     rng = Random(seed)
@@ -85,7 +88,7 @@ def dress_cap(group: Any, source: Any, key: list[int]) -> float:
         coord = vertex.co
         u, v = (2*coord[j]/size for j, size in zip(index, dimension))
         corner = max(0., abs(u)+abs(v)-(1.44+.08*family))
-        chip = corner * (.036 if family == 0 else .028)
+        chip = corner * (.042 if family == 0 else .034)
         side = 1. if v > 0 else -1.
         end = 1. if u > 0 else -1.
         shoulder = max(0., end*u-.57)
@@ -105,7 +108,7 @@ def dress_cap(group: Any, source: Any, key: list[int]) -> float:
         side_patch = -.72 if variant % 3 == 0 else .72
         edge_growth = max(0., 1.-abs(u+.63)*2.3-abs(v-side_patch)*1.7)
         moss.value = max(.12*moss.value,
-                         .92*edge_growth if variant in (2, 5, 6) else 0.)
+                         .99*edge_growth if variant in (2, 5, 6) else 0.)
         wear.value = min(1., wear.value+corner*.28)
     shape.data.update()
     crown = max(v.co.z for v in shape.data.vertices)
@@ -221,7 +224,7 @@ def main() -> None:
     bed.visible_camera = False
     bed.data.materials.append(group_face[0].data.materials[0])
     face_light = bpy.data.lights.new('Wall face bounce', 'AREA')
-    face_light.energy, face_light.size = 188., 2.4
+    face_light.energy, face_light.size = 205., 1.85
     face_light.color = (1., .87, .67)
     bounce = bpy.data.objects.new(face_light.name, face_light)
     scene.collection.objects.link(bounce)
@@ -239,7 +242,7 @@ def main() -> None:
         if kind in (0, 7):
             profile = group_cap[variant]
             bottom = dress_cap(group, profile, key)
-            bed.location.z = bottom-.012
+            bed.location.z = bottom-.006
             bed.hide_render = False
         elif kind in (5, 6):
             build_ivy(group, plants[kind-5], key, camera)
@@ -254,7 +257,7 @@ def main() -> None:
                     meshes[variant] = remodeled(source, variant)
                 mesh = meshes[variant]
             bottom = build_block(group, source, mesh, key)
-            bed.location.z = bottom-.012
+            bed.location.z = bottom-.006
             bed.hide_render = False
         target = folder/f'{name}.png'
         if not args.reuse_renders or not target.is_file():
@@ -262,7 +265,8 @@ def main() -> None:
             bpy.ops.render.render(write_still=True)
         group.hide_render = group.hide_viewport = True
         groups.append(group)
-    example = next(g for g in groups if g.name == 'Component 0-36-21-2')
+    example = next((g for g in groups if g.name == 'Component 0-36-21-2'),
+                   groups[0])
     example.hide_viewport = example.hide_render = False
     bed.hide_render = bounce.hide_render = True
     scene.render.filepath = '//component.png'

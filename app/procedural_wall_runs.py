@@ -70,16 +70,23 @@ def intervals(left: int, right: int, target: int, salt: int
     yield from zip(cuts, (*cuts[1:], right))
 
 
+def minimum_cap_length(step: int) -> int:
+    """Reserve about 0.22 world cells along either projected axis."""
+    return 17 if step == 24 else 28
+
+
 def paired_segments(left: int, stop: int, step: int, phase: int
                     ) -> list[tuple[int, int]]:
-    """Fit short, medium and long pairs to a single longitudinal course."""
+    """Fit varied pairs with a guaranteed minimum between shared seams."""
     length = stop-left
-    count = max(1, round(length/step))
-    weights = [1.] if count == 1 else ([.64, 1.36] if count == 2 else
-                                       ([.61, 1., 1.39]*count)[:count])
+    minimum = minimum_cap_length(step)
+    count = max(1, min(round(length/step), length//minimum))
+    weights = [1, 3, 6] * count
+    weights = weights[:count]
     Random(phase).shuffle(weights)
+    extra = max(0, length-count*minimum)
     total = sum(weights)
-    cuts = [left, *(left+round(length*sum(weights[:i])/total)
+    cuts = [left, *(left+i*minimum+round(extra*sum(weights[:i])/total)
                     for i in range(1, count)), stop]
     return list(zip(cuts, cuts[1:]))
 
@@ -97,15 +104,21 @@ def cap_courses(start: int, stop: int, step: int, phase: int,
     if not selected:
         return first, second
     left, right = selected[0][0], selected[-1][1]
+    minimum = minimum_cap_length(step)
+    if left-start < minimum:
+        left = start
+    if stop-right < minimum:
+        right = stop
     pairs = paired_segments(left, right, step, phase)
 
     def join(course: list[tuple[int, int]]) -> list[tuple[int, int]]:
         """Keep legacy surface spans outside the local comparison."""
         before = [(a, min(b, left)) for a, b in course if a < left]
         after = [(max(a, right), b) for a, b in course if b > right]
-        if len(before) > 1 and before[-1][1]-before[-1][0] < step*.33:
+        minimum = minimum_cap_length(step)
+        if len(before) > 1 and before[-1][1]-before[-1][0] < minimum:
             before[-2:] = [(before[-2][0], left)]
-        if len(after) > 1 and after[0][1]-after[0][0] < step*.33:
+        if len(after) > 1 and after[0][1]-after[0][0] < minimum:
             after[:2] = [(right, after[1][1])]
         return before + pairs + after
 
