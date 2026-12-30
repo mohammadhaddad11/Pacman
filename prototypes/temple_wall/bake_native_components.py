@@ -68,7 +68,7 @@ def dress_cap(group: Any, source: Any, key: list[int]) -> float:
     axis, wide, deep, variant = key
     vertical = axis == 7
     length_px = deep*STEP_X/STEP_Y if vertical else wide
-    family = 0 if length_px < 32 else 1 if length_px < 47 else 2
+    family = 0 if length_px < 53 else 1 if length_px < 67 else 2
     # The mesh itself stops short of both pitch boundaries. Light can reach
     # the recessed joints between the independently rendered silhouettes.
     w, d = (wide-1.45)/STEP_X, (deep-1.5)/STEP_Y
@@ -265,7 +265,7 @@ def main() -> None:
             bpy.ops.render.render(write_still=True)
         group.hide_render = group.hide_viewport = True
         groups.append(group)
-    example = next((g for g in groups if g.name == 'Component 0-36-21-2'),
+    example = next((g for g in groups if g.name == 'Component 0-58-21-2'),
                    groups[0])
     example.hide_viewport = example.hide_render = False
     bed.hide_render = bounce.hide_render = True

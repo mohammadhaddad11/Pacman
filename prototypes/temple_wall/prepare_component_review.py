@@ -73,7 +73,7 @@ def plan(folder: Path, full_board: bool = False) -> None:
             runs.layout()
             requests.update(runs.keys)
         library = {(0, width, 21, variant) for variant, width in
-                   enumerate((24, 27, 36, 40, 43, 53, 59, 64))}
+                   enumerate((44, 48, 58, 63, 67, 69, 72, 78))}
         details = {(3, 72, 44, 0), (4, 72, 44, 0),
                    (5, 25, 36, 0), (6, 24, 29, 0)}
         keys = sorted(requests | library | details)
@@ -85,47 +85,21 @@ def plan(folder: Path, full_board: bool = False) -> None:
         pygame.display.quit()
 
 
-RGB = tuple[int, int, int]
-NEUTRAL: RGB = (0x8C, 0x77, 0x78)
-ILLUMINATED: RGB = (0xCB, 0xA6, 0x7C)
-SHADOWED: RGB = (0x73, 0x64, 0x70)
-MOSS: RGB = (0x5D, 0x5C, 0x12)
-
-
-def stone_tone(luma: float) -> RGB:
-    """Map Blender's rendered sRGB luminance through the art references."""
-    points: tuple[tuple[int, RGB], ...] = (
-        (0, (0, 0, 0)), (52, (48, 42, 47)), (78, (76, 65, 74)),
-        (105, SHADOWED), (128, NEUTRAL), (150, ILLUMINATED),
-        (255, (255, 245, 223)),
-    )
-    for (lo, a), (hi, b) in zip(points, points[1:]):
-        if luma <= hi:
-            w = (luma-lo)/(hi-lo)
-            red, green, blue = (round(x+(y-x)*w) for x, y in zip(a, b))
-            return red, green, blue
-    return points[-1][1]
-
-
-def grade(part: Image.Image, kind: int) -> Image.Image:
-    """Grade final rendered RGB while retaining material detail and alpha."""
+def neutralize_stone(part: Image.Image, kind: int) -> Image.Image:
+    """Reduce yellow mineral cast while retaining rendered color and relief."""
+    if kind in (5, 6):
+        return part
     pixels = bytearray(part.tobytes())
     for i in range(0, len(pixels), 4):
         r, g, b, alpha = pixels[i:i+4]
-        if not alpha or (g-r > 13 and b-r > 12):
+        if not alpha or g-r > 3 or g-b < 7 or b >= r:
             continue
         luma = .2126*r + .7152*g + .0722*b
-        stone = stone_tone(luma)
-        moss = (1. if kind in (5, 6) else
-                min(1., max(0., (g-r+3)/10), max(0., (.73-b/max(g, 1))*8)))
-        delta = luma-81
-        foliage = MOSS[0]+delta*.83, MOSS[1]+delta*.85, MOSS[2]+delta*.37
-        # Retain local mineral color differences around the graded ramp.
-        source = (r-g-luma*.075, g-r+luma*.075, b-g+luma*.19)
-        for channel in range(3):
-            rock = stone[channel]+source[channel]*.19
-            value = rock*(1-moss)+foliage[channel]*moss
-            pixels[i+channel] = max(0, min(255, round(value)))
+        # Limit the correction to yellow-brown stone. Let bright worn edges
+        # retain more of the original warm light and leave the joints dark.
+        strength = .44 - .16*min(1., max(0., (luma-120)/59))
+        for channel, value in enumerate((r, g, b)):
+            pixels[i+channel] = round(value+(luma-value)*strength)
     return Image.frombytes('RGBA', part.size, bytes(pixels))
 
 
@@ -144,7 +118,8 @@ def pack(folder: Path, full_board: bool = False) -> None:
             l, t, r, b = bounds
             assert 0 < l < r < FRAME and 0 < t < b < FRAME, key
             x, y = i % cols * FRAME, i // cols * FRAME
-            page.paste(grade(part.crop(bounds), int(key[0])), (x, y))
+            cropped = neutralize_stone(part.crop(bounds), int(key[0]))
+            page.paste(cropped, (x, y))
             regions[name] = [x, y, r-l, b-t, l-FRAME//2, t-FRAME//2]
     target = folder/'full-board-components' if full_board else ATLAS
     page.save(target.with_suffix('.png'))

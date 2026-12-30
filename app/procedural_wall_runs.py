@@ -71,8 +71,8 @@ def intervals(left: int, right: int, target: int, salt: int
 
 
 def minimum_cap_length(step: int) -> int:
-    """Reserve at least 0.27 world cells on both projected axes."""
-    return 20 if step == 24 else 34
+    """Keep a substantial dressed stone between adjacent transverse cuts."""
+    return 27 if step in (24, 41) else 44
 
 
 def paired_segments(left: int, stop: int, step: int, phase: int
@@ -80,14 +80,24 @@ def paired_segments(left: int, stop: int, step: int, phase: int
     """Fit varied pairs with a guaranteed minimum between shared seams."""
     length = stop-left
     minimum = minimum_cap_length(step)
-    count = max(1, min(round(length/step), length//minimum))
-    weights = [1, 3, 6] * count
-    weights = weights[:count]
-    Random(phase).shuffle(weights)
-    extra = max(0, length-count*minimum)
-    total = sum(weights)
-    cuts = [left, *(left+i*minimum+round(extra*sum(weights[:i])/total)
-                    for i in range(1, count)), stop]
+    swing = 10 if step in (24, 41) else 16
+    maximum = step+swing
+    needed = (length+maximum-1)//maximum
+    count = min(length//minimum, max(round(length/step), needed))
+    if count <= 1:
+        return [(left, stop)]
+    variation = ([-1, 0, 1]*count)[:count]
+    Random(phase).shuffle(variation)
+    remaining = length
+    cuts = [left]
+    for index, offset in enumerate(variation, 1):
+        after = count-index
+        least = max(minimum, remaining-after*maximum)
+        most = min(maximum, remaining-after*minimum)
+        target = round(length/count + offset*swing*.72)
+        width = max(least, min(most, target))
+        cuts.append(cuts[-1]+width)
+        remaining -= width
     return list(zip(cuts, cuts[1:]))
 
 
@@ -95,8 +105,9 @@ def cap_courses(start: int, stop: int, step: int, phase: int,
                 review: tuple[int, int] | None
                 ) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
     """Share every transverse cut inside the paired masonry section."""
-    first = list(intervals(start, stop, step, phase))
-    second = list(intervals(start, stop, step, phase+129))
+    legacy_step = {68: 39, 41: 24}.get(step, step)
+    first = list(intervals(start, stop, legacy_step, phase))
+    second = list(intervals(start, stop, legacy_step, phase+129))
     if review is None:
         return first, second
     low, high = review
@@ -105,6 +116,13 @@ def cap_courses(start: int, stop: int, step: int, phase: int,
         return first, second
     left, right = selected[0][0], selected[-1][1]
     minimum = minimum_cap_length(step)
+    if right-left < minimum:
+        previous = [a for a, b in first if b == left]
+        following = [b for a, b in first if a == right]
+        if following:
+            right = following[0]
+        elif previous:
+            left = previous[0]
     if left-start < minimum:
         left = start
     if stop-right < minimum:
@@ -265,7 +283,7 @@ class ProceduralWallRuns(WallRuns[AtlasPart]):
             right = min(rect.right, ox+sample.right)
             if left < right:
                 patch = (left-rect.x, 0, right-left, rect.h)
-                backing.fill((85, 73, 81, 255), patch)
+                backing.fill((76, 69, 61, 255), patch)
         self.add(depth, backing, rect)
 
     def detail(self, depth: int, point: Point, variant: int) -> None:
@@ -320,7 +338,7 @@ class ProceduralWallRuns(WallRuns[AtlasPart]):
         vertical = piece.direction == S
         start, stop = ((cap.top, cap.bottom) if vertical else
                        (cap.left, cap.right))
-        step = 24 if vertical else 39
+        step = 41 if vertical else 68
         ox, oy = self.origin
         area = COMPONENT_SAMPLE
         if vertical:
