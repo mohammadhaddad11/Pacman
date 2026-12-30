@@ -20,7 +20,7 @@ ComponentKey = tuple[int, int, int, int]
 def component_key(rect: pygame.Rect, kind: int, phase: int) -> ComponentKey:
     """Choose an offline mesh variant and its exact native footprint."""
     count = 8 if kind in (0, 7) else 6 if kind < 3 else 1
-    variant = ((phase * 17) ^ (phase // 13)) % count
+    variant = phase if kind == 8 else ((phase * 17) ^ (phase // 13)) % count
     return kind, rect.w, rect.h, variant
 
 
@@ -197,6 +197,41 @@ class ProceduralWallRuns(WallRuns[AtlasPart]):
                     rect = pygame.Rect(x-HALF_X, y0, 2*HALF_X, y1-y0)
                     yield Footprint(rect, S, yy, sign1 > 0)
 
+    def cap_footprints(self, pieces: list[Footprint]
+                       ) -> Iterator[Footprint]:
+        """Continue cap courses through any aligned arms of a junction."""
+        if not self.varied_caps:
+            yield from pieces
+            return
+        runs: dict[tuple[int, int], list[pygame.Rect]] = defaultdict(list)
+        for piece in pieces:
+            r = piece.rect
+            direction = piece.direction
+            if not direction:
+                col = (r.centerx-self.origin[0])//STEP_X
+                row = (r.centery-self.origin[1])//STEP_Y
+                mask = self.nodes[col, row]
+                if mask & (E | W) == (E | W):
+                    direction = E
+                elif mask & (N | S) == (N | S):
+                    direction = S
+                else:
+                    yield piece
+                    continue
+            across = r.centery if direction == E else r.centerx
+            runs[direction, across].append(r)
+        for (direction, across), parts in sorted(runs.items()):
+            axis = 0 if direction == E else 1
+            joined: list[pygame.Rect] = []
+            for r in sorted(parts, key=lambda item: item[axis]):
+                if joined and joined[-1][axis]+joined[-1][axis+2] == r[axis]:
+                    joined[-1] = joined[-1].union(r)
+                else:
+                    joined.append(r)
+            for r in joined:
+                depth = across if direction == E else r.bottom-HALF_Y
+                yield Footprint(r, direction, depth)
+
     def add(self, depth: int, brush: pygame.Surface,
             rect: pygame.Rect) -> None:
         """Queue a clipped plane component at its ground depth."""
@@ -245,7 +280,7 @@ class ProceduralWallRuns(WallRuns[AtlasPart]):
         source, dx, dy = hit
         position = rect.centerx+dx, rect.centery+dy
         stamp = source.get_rect(topleft=position)
-        if kind in (0, 3, 4, 5, 6, 7) and stamp.colliderect(self.field):
+        if kind in (0, 3, 4, 5, 6, 7, 8) and stamp.colliderect(self.field):
             self.overhangs[depth].append((source, stamp))
         elif kind in (1, 2):
             self.add(depth, source, stamp)
@@ -267,9 +302,10 @@ class ProceduralWallRuns(WallRuns[AtlasPart]):
         w, h = rect.size
         surface = pygame.Surface(rect.size, pygame.SRCALPHA)
         sample = (phase * 7 + phase // 23) % 6
-        u, v = phase % (97-w), (phase // 7) % (65-h)
+        sw, sh = min(w, 96), min(h, 64)
+        u, v = phase % (97-sw), (phase // 7) % (65-sh)
         surface.blit(self.materials, (0, 0),
-                     (sample*96+u, kind*64+v, w, h))
+                     (sample*96+u, kind*64+v, sw, sh))
         self.add(depth, self.weather(surface, phase, kind), rect)
 
     def mortar(self, depth: int, rect: pygame.Rect) -> None:
@@ -312,6 +348,14 @@ class ProceduralWallRuns(WallRuns[AtlasPart]):
                 self.stone(r, 0, phase, piece.depth, False)
                 self.detail(piece.depth, (r.centerx, r.y+8), int(style == 0))
                 return
+            if self.varied_caps:
+                mask = self.nodes[col, row]
+                if not self.component(r, 8, mask, piece.depth):
+                    self.stone(r, 0, phase, piece.depth, False)
+                if style in (2, 7):
+                    ivy = pygame.Rect(r.x+9, r.bottom-7, 25, 36)
+                    self.component(ivy, 5, 0, piece.depth)
+                return
             self.mortar(piece.depth, r)
             for lane in range(2):
                 if self.varied_caps and in_component_sample(
@@ -339,16 +383,7 @@ class ProceduralWallRuns(WallRuns[AtlasPart]):
         start, stop = ((cap.top, cap.bottom) if vertical else
                        (cap.left, cap.right))
         step = 41 if vertical else 68
-        ox, oy = self.origin
-        area = COMPONENT_SAMPLE
-        if vertical:
-            low = oy+area.top+DROP-RISE
-            high = low+area.h
-            active = area.left <= cap.centerx-ox < area.right
-        else:
-            low, high = ox+area.left, ox+area.right
-            active = area.top <= piece.depth-oy < area.bottom
-        review = (low, high) if self.varied_caps and active else None
+        review = (start, stop) if self.varied_caps else None
         for lane, course in enumerate(cap_courses(start, stop, step, phase,
                                                   review)):
             for a, b in course:
@@ -380,6 +415,15 @@ class ProceduralWallRuns(WallRuns[AtlasPart]):
                 self.stone(block, 1 if course == 0 else 2,
                            salt+left+course*293, depth)
             height += amount
+        if self.varied_caps and in_component_sample(face, depth, self.origin):
+            for offset, opacities in ((9, (52, 40, 26, 12)),
+                                      (RISE-3, (10, 24, 38))):
+                shadow = pygame.Surface((face.width, len(opacities)),
+                                        pygame.SRCALPHA)
+                for row, opacity in enumerate(opacities):
+                    shadow.fill((23, 19, 13, opacity), (0, row, face.width, 1))
+                self.add(depth, shadow,
+                         shadow.get_rect(topleft=(face.x, top+offset)))
         if not terminal and face.width > 112 and salt % 5 < 2:
             x = x0+int(face.width*(.41 if salt % 2 else .72))
             self.detail(depth, (x, top-9), 2+salt % 2)
@@ -417,7 +461,7 @@ class ProceduralWallRuns(WallRuns[AtlasPart]):
         self.stamps.clear()
         self.layers.clear()
         pieces = list(self.footprints())
-        for piece in pieces:
+        for piece in self.cap_footprints(pieces):
             self.cap(piece)
         self.faces(pieces)
         for depth, lip in self.overhangs.items():

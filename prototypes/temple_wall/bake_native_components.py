@@ -72,7 +72,7 @@ def dress_cap(group: Any, source: Any, key: list[int]) -> float:
     # The mesh itself stops short of both pitch boundaries. Light can reach
     # the recessed joints between the independently rendered silhouettes.
     w, d = (wide-1.45)/STEP_X, (deep-1.5)/STEP_Y
-    thickness = .140
+    thickness = .152
     names = ('short', 'medium', 'long')
     seed = 5711+axis*661+family*341+variant*197+wide*11+deep
     rng = Random(seed)
@@ -88,7 +88,7 @@ def dress_cap(group: Any, source: Any, key: list[int]) -> float:
         coord = vertex.co
         u, v = (2*coord[j]/size for j, size in zip(index, dimension))
         corner = max(0., abs(u)+abs(v)-(1.44+.08*family))
-        chip = corner * (.042 if family == 0 else .034)
+        chip = corner * (.049 if family == 0 else .038)
         side = 1. if v > 0 else -1.
         end = 1. if u > 0 else -1.
         shoulder = max(0., end*u-.57)
@@ -109,12 +109,29 @@ def dress_cap(group: Any, source: Any, key: list[int]) -> float:
         edge_growth = max(0., 1.-abs(u+.63)*2.3-abs(v-side_patch)*1.7)
         moss.value = max(.12*moss.value,
                          .99*edge_growth if variant in (2, 5, 6) else 0.)
-        wear.value = min(1., wear.value+corner*.28)
+        wear.value = min(1., wear.value+corner*.42)
     shape.data.update()
     crown = max(v.co.z for v in shape.data.vertices)
     shape.location.z = -crown
     shape['length_class'] = names[family]
     return float(min(v.co.z for v in shape.data.vertices)-crown)
+
+
+def corner_joint(group: Any, mask: int) -> None:
+    """Carve the return into the top surface of a single corner hub."""
+    stone = group.objects[0]
+    for vertex in stone.data.vertices:
+        x, y, z = vertex.co
+        if z <= .018:
+            continue
+        groove = 0.
+        for bit, along, across in ((1, y, x), (2, x, y),
+                                   (4, -y, x), (8, -x, y)):
+            if mask & bit and along > -.012:
+                strength = 1-min(1., abs(across)/.021)
+                groove = max(groove, strength)
+        vertex.co.z -= groove*.038
+    stone.data.update()
 
 
 def recess(source: Any) -> Any:
@@ -224,13 +241,20 @@ def main() -> None:
     bed.visible_camera = False
     bed.data.materials.append(group_face[0].data.materials[0])
     face_light = bpy.data.lights.new('Wall face bounce', 'AREA')
-    face_light.energy, face_light.size = 205., 1.85
+    face_light.energy, face_light.size = 158., 1.65
     face_light.color = (1., .87, .67)
     bounce = bpy.data.objects.new(face_light.name, face_light)
     scene.collection.objects.link(bounce)
     bounce.location = (-.9, -2.7, .64)
     bounce.rotation_euler = (-bounce.location).to_track_quat(
         '-Z', 'Y').to_euler()
+    raking = bpy.data.lights.new('Warm grazing relief', 'AREA')
+    raking.energy, raking.size = 96., 1.35
+    raking.color = (1., .82, .60)
+    edge = bpy.data.objects.new(raking.name, raking)
+    scene.collection.objects.link(edge)
+    edge.location = (-2.4, -1.2, 1.22)
+    edge.rotation_euler = (-edge.location).to_track_quat('-Z', 'Y').to_euler()
     meshes = {}
     groups = []
     for key in keys:
@@ -239,10 +263,12 @@ def main() -> None:
         group = bpy.data.collections.new('Component '+name)
         scene.collection.children.link(group)
         bounce.hide_render = kind not in (1, 2)
-        if kind in (0, 7):
-            profile = group_cap[variant]
+        if kind in (0, 7, 8):
+            profile = group_cap[variant % len(group_cap)]
             bottom = dress_cap(group, profile, key)
-            bed.location.z = bottom-.006
+            if kind == 8:
+                corner_joint(group, variant)
+            bed.location.z = bottom-.003
             bed.hide_render = False
         elif kind in (5, 6):
             build_ivy(group, plants[kind-5], key, camera)
@@ -257,7 +283,7 @@ def main() -> None:
                     meshes[variant] = remodeled(source, variant)
                 mesh = meshes[variant]
             bottom = build_block(group, source, mesh, key)
-            bed.location.z = bottom-.006
+            bed.location.z = bottom-.003
             bed.hide_render = False
         target = folder/f'{name}.png'
         if not args.reuse_renders or not target.is_file():
