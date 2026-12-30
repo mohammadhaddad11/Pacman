@@ -13,6 +13,38 @@ from app.wall_runs import (
 HALF_X, HALF_Y = 36, 22
 RISE, DROP = 58, 27
 CORNERS = (N | E, E | S, S | W, W | N)
+COMPONENT_SAMPLE = pygame.Rect(235, 126, 317, 192)
+ComponentKey = tuple[int, int, int, int]
+
+
+def component_key(rect: pygame.Rect, kind: int, phase: int) -> ComponentKey:
+    """Choose an offline mesh variant and its exact native footprint."""
+    count = 8 if kind in (0, 7) else 6 if kind < 3 else 1
+    variant = ((phase * 17) ^ (phase // 13)) % count
+    return kind, rect.w, rect.h, variant
+
+
+def in_component_sample(rect: pygame.Rect, depth: int, origin: Point) -> bool:
+    """Limit the experiment to the center-left runs and their elbows."""
+    return COMPONENT_SAMPLE.collidepoint(rect.centerx-origin[0],
+                                         depth-origin[1])
+
+
+@dataclass(frozen=True)
+class StoneComponents:
+    """Native Blender sprites with pixel offsets relative to each part."""
+
+    atlas: pygame.Surface
+    regions: dict[str, list[int]]
+    varied: bool = False
+    def get(self, key: ComponentKey
+            ) -> tuple[pygame.Surface, int, int] | None:
+        """Retrieve an individually rendered part and its trim offset."""
+        region = self.regions.get('-'.join(map(str, key)))
+        if region is None:
+            return None
+        x, y, w, h, dx, dy = region
+        return self.atlas.subsurface((x, y, w, h)), dx, dy
 
 
 @dataclass(frozen=True)
@@ -38,18 +70,69 @@ def intervals(left: int, right: int, target: int, salt: int
     yield from zip(cuts, (*cuts[1:], right))
 
 
+def paired_segments(left: int, stop: int, step: int, phase: int
+                    ) -> list[tuple[int, int]]:
+    """Fit short, medium and long pairs to a single longitudinal course."""
+    length = stop-left
+    count = max(1, round(length/step))
+    weights = [1.] if count == 1 else ([.64, 1.36] if count == 2 else
+                                       ([.61, 1., 1.39]*count)[:count])
+    Random(phase).shuffle(weights)
+    total = sum(weights)
+    cuts = [left, *(left+round(length*sum(weights[:i])/total)
+                    for i in range(1, count)), stop]
+    return list(zip(cuts, cuts[1:]))
+
+
+def cap_courses(start: int, stop: int, step: int, phase: int,
+                review: tuple[int, int] | None
+                ) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
+    """Share every transverse cut inside the paired masonry section."""
+    first = list(intervals(start, stop, step, phase))
+    second = list(intervals(start, stop, step, phase+129))
+    if review is None:
+        return first, second
+    low, high = review
+    selected = [(a, b) for a, b in first if low <= (a+b)//2 < high]
+    if not selected:
+        return first, second
+    left, right = selected[0][0], selected[-1][1]
+    pairs = paired_segments(left, right, step, phase)
+
+    def join(course: list[tuple[int, int]]) -> list[tuple[int, int]]:
+        """Keep legacy surface spans outside the local comparison."""
+        before = [(a, min(b, left)) for a, b in course if a < left]
+        after = [(max(a, right), b) for a, b in course if b > right]
+        if len(before) > 1 and before[-1][1]-before[-1][0] < step*.33:
+            before[-2:] = [(before[-2][0], left)]
+        if len(after) > 1 and after[0][1]-after[0][0] < step*.33:
+            after[:2] = [(right, after[1][1])]
+        return before + pairs + after
+
+    return join(first), join(second)
+
+
 class ProceduralWallRuns(WallRuns[AtlasPart]):
     """Construct and cache separate visible planes in actor depth order."""
 
     def __init__(self, edges: set[Edge], origin: Point, field: pygame.Rect,
-                 materials: pygame.Surface) -> None:
+                 materials: pygame.Surface,
+                 components: StoneComponents | None = None) -> None:
         """Register the maze graph and prepared material samples."""
         super().__init__(edges, origin)
         self.field = field
         self.materials = materials
+        self.components = components
         self.layers: dict[int, list[tuple[pygame.Surface, pygame.Rect]]] = (
             defaultdict(list))
+        self.overhangs: dict[int, list[tuple[pygame.Surface, pygame.Rect]]] = (
+            defaultdict(list))
         self.atlas = pygame.Surface((1, 1), pygame.SRCALPHA)
+
+    @property
+    def varied_caps(self) -> bool:
+        """Use the experimental lengths only with their matched page."""
+        return self.components is not None and self.components.varied
 
     def junction(self, node: Point) -> bool:
         """Tell whether the node needs a shared center on both axes."""
@@ -119,13 +202,37 @@ class ProceduralWallRuns(WallRuns[AtlasPart]):
                     pixels[i+channel] = max(0, min(tone, 255))
         return pygame.image.frombytes(bytes(pixels), (w, h), 'RGBA')
 
+    def component(self, rect: pygame.Rect, kind: int, phase: int,
+                  depth: int) -> bool:
+        """Queue a baked silhouette at the same procedural depth."""
+        if self.components is None or not in_component_sample(
+                rect, depth, self.origin):
+            return False
+        hit = self.components.get(component_key(rect, kind, phase))
+        if hit is None:
+            return False
+        source, dx, dy = hit
+        position = rect.centerx+dx, rect.centery+dy
+        stamp = source.get_rect(topleft=position)
+        if kind in (0, 3, 4, 5, 6, 7) and stamp.colliderect(self.field):
+            self.overhangs[depth].append((source, stamp))
+        elif kind in (1, 2):
+            self.add(depth, source, stamp)
+        return True
+
     def stone(self, rect: pygame.Rect, kind: int, phase: int,
               depth: int, gap: bool = True) -> None:
         """Rasterize one chipped material patch over a center or course."""
-        if gap:
+        native_cap = (self.varied_caps and kind in (0, 7)
+                      and in_component_sample(rect, depth, self.origin))
+        if gap and not native_cap:
             rect = pygame.Rect(rect.x, rect.y, rect.w-1, rect.h-1)
         if rect.width < 1 or rect.height < 1:
             return
+        if self.component(rect, kind, phase, depth):
+            return
+        if kind == 7:
+            kind = 0
         w, h = rect.size
         surface = pygame.Surface(rect.size, pygame.SRCALPHA)
         sample = (phase * 7 + phase // 23) % 6
@@ -138,6 +245,14 @@ class ProceduralWallRuns(WallRuns[AtlasPart]):
         """Fill the recessed bed so joins never expose the ground."""
         backing = pygame.Surface(rect.size, pygame.SRCALPHA)
         backing.fill((54, 47, 35, 255))
+        ox, oy = self.origin
+        sample = COMPONENT_SAMPLE
+        if self.varied_caps and sample.top <= depth-oy < sample.bottom:
+            left = max(rect.left, ox+sample.left)
+            right = min(rect.right, ox+sample.right)
+            if left < right:
+                patch = (left-rect.x, 0, right-left, rect.h)
+                backing.fill((81, 72, 57, 255), patch)
         self.add(depth, backing, rect)
 
     def detail(self, depth: int, point: Point, variant: int) -> None:
@@ -146,10 +261,11 @@ class ProceduralWallRuns(WallRuns[AtlasPart]):
                  (96, 192, 25, 36), (144, 192, 24, 29))
         stamp = self.materials.subsurface(boxes[variant])
         rect = stamp.get_rect(midtop=point)
-        self.add(depth, stamp, rect)
+        if variant < 2 or not self.component(rect, variant+3, 0, depth):
+            self.add(depth, stamp, rect)
 
     def cap(self, piece: Footprint) -> None:
-        """Build one shared center or a staggered cap along a whole run."""
+        """Build one shared center or two matched capstone rows."""
         r = piece.rect.move(0, DROP-RISE)
         phase = r.left*53 + r.top*29
         if not piece.direction:
@@ -157,12 +273,21 @@ class ProceduralWallRuns(WallRuns[AtlasPart]):
             row = (piece.depth-self.origin[1]) // STEP_Y
             style = (col*7 + row*11) % 9
             if self.nodes[col, row] in CORNERS and style in (0, 5):
+                if self.component(r, 3+int(style == 0), phase, piece.depth):
+                    if style == 0:
+                        ivy = pygame.Rect(r.x+1, r.bottom-7, 24, 29)
+                        self.component(ivy, 6, 0, piece.depth)
+                    return
                 self.stone(r, 0, phase, piece.depth, False)
                 self.detail(piece.depth, (r.centerx, r.y+8), int(style == 0))
                 return
             self.mortar(piece.depth, r)
             for lane in range(2):
-                split = 27 + (phase+19*lane) % 21
+                if self.varied_caps and in_component_sample(
+                        r, piece.depth, self.origin):
+                    split = HALF_X
+                else:
+                    split = 27 + (phase+19*lane) % 21
                 boxes = ((0, split), (split, r.w))
                 for left, right in boxes:
                     box = pygame.Rect(r.x+left, r.y+lane*HALF_Y,
@@ -170,22 +295,42 @@ class ProceduralWallRuns(WallRuns[AtlasPart]):
                     self.stone(box, 0, phase+lane*113+left*7, piece.depth)
             if style == 2:
                 self.detail(piece.depth, (r.x+12, r.bottom-10), 3)
+            if style == 7 and self.nodes[col, row] in CORNERS:
+                ivy = pygame.Rect(r.x+9, r.bottom-7, 25, 36)
+                self.component(ivy, 5, 0, piece.depth)
             return
 
+        self.cap_run(piece, r, phase)
+
+    def cap_run(self, piece: Footprint, cap: pygame.Rect, phase: int) -> None:
+        """Vary the selected courses and keep the same socket cuts."""
         vertical = piece.direction == S
-        start, stop = (r.top, r.bottom) if vertical else (r.left, r.right)
-        for lane in range(2):
-            for a, b in intervals(start, stop, 24 if vertical else 39,
-                                  phase + lane*129):
+        start, stop = ((cap.top, cap.bottom) if vertical else
+                       (cap.left, cap.right))
+        step = 24 if vertical else 39
+        ox, oy = self.origin
+        area = COMPONENT_SAMPLE
+        if vertical:
+            low = oy+area.top+DROP-RISE
+            high = low+area.h
+            active = area.left <= cap.centerx-ox < area.right
+        else:
+            low, high = ox+area.left, ox+area.right
+            active = area.top <= piece.depth-oy < area.bottom
+        review = (low, high) if self.varied_caps and active else None
+        for lane, course in enumerate(cap_courses(start, stop, step, phase,
+                                                  review)):
+            for a, b in course:
                 if vertical:
-                    rect = pygame.Rect(r.x+lane*HALF_X, a, HALF_X, b-a)
+                    rect = pygame.Rect(cap.x+lane*HALF_X, a, HALF_X, b-a)
                     depth = (a+b)//2+RISE-DROP
                 else:
-                    rect = pygame.Rect(a, r.y+lane*HALF_Y, b-a, HALF_Y)
+                    rect = pygame.Rect(a, cap.y+lane*HALF_Y, b-a, HALF_Y)
                     depth = piece.depth
-                salt = phase + a*17 + lane*109
+                salt = phase+a*17+lane*109
                 self.mortar(depth, rect)
-                self.stone(rect, 0, salt, depth)
+                direction = 7 if vertical and self.varied_caps else 0
+                self.stone(rect, direction, salt, depth)
 
     def facade(self, x0: int, x1: int, y: int, terminal: bool) -> None:
         """Project a south-facing boundary into three stone courses."""
@@ -244,6 +389,9 @@ class ProceduralWallRuns(WallRuns[AtlasPart]):
         for piece in pieces:
             self.cap(piece)
         self.faces(pieces)
+        for depth, lip in self.overhangs.items():
+            self.layers[depth].extend(lip)
+        self.overhangs.clear()
         vertical = 0
         regions = []
         for depth, layers in sorted(self.layers.items()):
