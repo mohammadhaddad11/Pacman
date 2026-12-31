@@ -65,3 +65,5 @@ TempleCourt polish uses small cached RGBA stamps and the existing glint atlas re
 ### Classic theme presentation
 
 The shared Classic renderer presents painted scenes in a fixed art coordinate space. Canvas preparation and depth ordering use the existing image operations. At a different viewport size, one aspect-preserving software resample is equivalent to filtering source pixels into an MLX image buffer before presentation. The HUD is drawn at the native window size. Modular themes continue to use native baked sprite sizes.
+
+Classic Levels 1 and 2 use registered stone region copies, software resampling, RGB multiplication and RGBA blits to extend the display margins and overlay the HUD. These reuse the image-buffer equivalents above. The inlay and icon bake runs offline. No new runtime graphics API is required.

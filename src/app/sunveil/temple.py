@@ -14,6 +14,7 @@ from app.wall_runs import S
 from core.maze import Maze
 from app.sunveil.court import ROOT, TURNS, Point, SunveilCourt
 from app.sunveil.light import draw_water
+from app.sunveil.margins import extend
 from app.sunveil.open_court import distribute
 
 # Rectangles in the playfield, excluding the HUD.
@@ -58,6 +59,7 @@ class TempleCourt(SunveilCourt):
         self.theme = classic_theme(1)
         self.canvas: pygame.Surface | None = None
         self.present: pygame.Surface | None = None
+        self.margin: pygame.Surface | None = None
         self.select(1)
 
     def label(self, level: int) -> tuple[str, str, RGB]:
@@ -113,7 +115,8 @@ class TempleCourt(SunveilCourt):
         scene = self.theme['scene']
         self.page_file = ROOT/scene['walls']
         self.shade_file = ROOT/scene['contact']
-        self.ground.blit(image(ROOT/scene['background']), (0, 0))
+        self.plate = image(ROOT/scene['background'])
+        self.ground.blit(self.plate, (0, 0))
         # Keep the approved basin highlights stationary in the ground cache.
         reflection = ellipse(186, 161, (42, 148, 239), .093, True)
         splash = ellipse(99, 53, (54, 177, 229), .115, True)
@@ -126,8 +129,27 @@ class TempleCourt(SunveilCourt):
         mounts = scene['torches']
         self.torch_points = [(x-self.x, y-self.y) for x, y in mounts]
 
+    def prepare_exterior(self, maze: Maze) -> None:
+        """Seat filtered inlays on plain caps before static lighting."""
+        super().prepare_exterior(maze)
+        if not self.hd or self.level > 2:
+            return
+        name = 'jade' if self.level == 1 else 'moon'
+        art = image(UI_ART/f'inlay-{name}.png')
+        inset = pygame.transform.smoothscale(art, (64, 44))
+        pitch = self.size//2
+        for profile in range(16):
+            top = profile*70
+            for col in (15, 17, 19):
+                left = col*pitch
+                self.interior.fill((0, 0, 0, 0), (left, top, pitch, 42))
+                self.interior.blit(self.interior, (left, top),
+                                   ((col+1)*pitch, top, pitch, 42))
+                self.interior.blit(inset, (left, top), (0, 2, 64, 42))
+
     def prepare(self, maze: Maze, bounds: tuple[int, int]) -> None:
         """Cache small soft stamps at the active projection's scale."""
+        self.margin = None
         super().prepare(maze, bounds)
         scene = self.theme.get('scene')
         height = scene.get('gem_height', 0) if self.hd and scene else 0
@@ -194,6 +216,26 @@ class TempleCourt(SunveilCourt):
                 cache[source] = scaled, poses
             self.actor_variants[slot] = cache[source]
 
+    def surround(self, screen: pygame.Surface, rect: pygame.Rect) -> None:
+        """Cache the scenery outside the unchanged projection."""
+        size = screen.get_size()
+        if self.margin is None or self.margin.get_size() != size:
+            if self.hd:
+                self.margin = extend(screen, rect, self.plate, self.level == 2)
+            else:
+                self.margin = pygame.Surface(size).convert()
+                self.margin.fill((23, 29, 32))
+                if self.settings.enabled:
+                    bg = self.backdrop or self.backgrounds[
+                        self.settings.boundary.enabled]
+                    bg.paint(self.margin, self.settings.contain,
+                             self.settings.anchor)
+        w, h = size
+        for box in ((0, 0, w, rect.top), (0, rect.bottom, w, h-rect.bottom),
+                    (0, rect.y, rect.left, rect.h),
+                    (rect.right, rect.y, w-rect.right, rect.h)):
+            screen.blit(self.margin, box[:2], box)
+
     def draw(self, screen: pygame.Surface, view: Snapshot) -> None:
         """Stage the ambient pass after the game clock has advanced."""
         self.select(view.level)
@@ -202,11 +244,13 @@ class TempleCourt(SunveilCourt):
         if (scene is None or not self.settings.boundary.enabled or
                 tuple(scene['grid']) != (view.maze.width, view.maze.height)):
             super().draw(screen, view)
+            self.surround(screen, pygame.Rect((0, HUD_HEIGHT), self.bounds))
             return
         w, h = scene['bounds']
         chrome = HUD_HEIGHT+FOOTER_HEIGHT
         if screen.get_size() == (w, h+chrome):
             super().draw(screen, view)
+            self.surround(screen, pygame.Rect((0, HUD_HEIGHT), self.bounds))
             return
         if self.canvas is None or self.canvas.get_size() != (w, h+chrome):
             self.canvas = pygame.Surface((w, h+chrome)).convert()
@@ -221,6 +265,7 @@ class TempleCourt(SunveilCourt):
         x = (width-size[0])//2
         y = HUD_HEIGHT+(height-chrome-size[1])//2
         screen.blit(self.present, (x, y))
+        self.surround(screen, pygame.Rect((x, y), size))
 
     def atmosphere(self, dest: pygame.Surface) -> None:
         """Drift behind actors on the same pause-aware clock as pickups."""

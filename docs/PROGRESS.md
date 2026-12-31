@@ -369,3 +369,41 @@ Moved maintained game modules under `src/`, prepared resources under `assets/`, 
 - 80 tests passed. Both mandatory Flake8 and Mypy commands passed. Two existing F5 tests now select the responsive Moss Court renderer they exercise.
 - Matched before-and-after menu, 1920×1080 Classic Level 1 and 1100×740 Adventure Level 1 frames were pixel-identical. Installed the Windows ZIP dependencies offline in a clean environment and drew both modes through the required launcher. The Python wheel also built successfully.
 - Existing visual approval gates remain in place.
+
+### Classic Level 2 · Moonlit Sanctum
+
+Added only the second theme slot and two assets for visual review. ImageGen cleared the supplied Moonlit Sanctum concept to make the empty temple plate. The offline bake mapped the 1672×853 interior below the 59 px header to moonlit.png at 1824×929. Moonlit-stone.png uses the approved court-final-stone.png profiles with cool stone colors and the supplied crescent jewel. No new runtime graphics operations.
+
+Captured artifacts/screenshots/moonlit-sanctum.png at 1920×1080 after advancing Classic through Engine.next_level with the assigned generator and running 95 updates. Compared both scenes in the same process. Pitch 130×84, origin (197, 190), scene bounds, actor frames, sprite pitch and 19×30 gem registration matched. Wall atlas alpha matched byte for byte and drawing preserved snapshots. No seed, gameplay or Level 1 changes.
+
+Flake8 and standard Makefile Mypy passed. Optional strict Mypy reported 11 existing errors in tools and tests (missing imports, re-exports and type narrowing). Limited gameplay checks to the live transition and capture. Uncommitted pending visual approval.
+
+### Classic 1–2 overlay review
+
+The shared renderer now extends the outer scene colors into unused margins, keeps the original board fit, and draws a fading HUD with heart and gem icons. Controls appear on pause. tools/bake_inlays.py generates the icons and supersampled jade and crescent artwork. Original scene and wall PNGs remain intact.
+
+Pacman.pdf pp. 13–14 requires both ghosts and Super-pacgums in the corners. A small same-cell marker replaces the covered power gem while an enemy is close. No changes to the engine. Both 11×7 starts verified 72 ordinary gems excluding all initial actor cells and four corner powers. Application captures under artifacts/hud/classic-{1,2}-{0,95}.png verified unchanged snapshots and 130×84 pitch at (197,190) in scene coordinates at 1920×1080. Level 2 used a seeded test RNG for the comparison. Flake8 and standard Mypy passed. 16 Classic app and engine tests passed. Pending visual approval, uncommitted.
+
+### Minimal Classic HUD review
+
+Classic now uses hearts, a centered timer, gem and score icons, active-only power time and a small cheat key indicator. Subject §6.8 requires a visible current level, so LV stays beside the hearts. Pause shows mode, number and title. Levels 1 and 2 extend the scene with sampled stone courses and aligned caps. No engine or generator changes.
+
+Three focused cheat indicator cases passed. Flake8 and standard Mypy passed. Actual 1920×1080 captures under artifacts/hud/minimal-*.png include both levels, pause and active power. The matched gameplay images were pixel-identical from y=116 through 1045, below the previous gradient and above the former bottom extension. Uncommitted for visual approval.
+
+### Classic power and cheat indicators
+
+The active sword meter uses the configured power duration. The bottom shortcut strip displays the saved activation key and all ten existing commands. Persistent effects stay gold and one-shot commands flash. No engine or binding changes. Seven cheat tests passed including three viewport sizes. Flake8 and standard Mypy passed. Captured artifacts/hud/indicators.png at 1920×1080 with invincibility, frozen enemies and Super Gum active. Pending visual approval, uncommitted.
+
+### Classic indicator art review
+
+Ten evenly spaced slots with inset numbers and names below replace the strip. Only active toggles have gold frames. The rounded sword meter has no backing panel. A matched 1920×1080 capture (artifacts/hud/hotbar.png) differed only in the two indicator regions. All seven cheat tests, Flake8 and standard Mypy passed. No control or gameplay changes. Pending approval, uncommitted.
+
+### Floating Classic HUD review
+
+The 920×72 translucent panel sits 20 px above the bottom edge. Its ten borderless icons use 80 px spacing. Gold underlines mark active effects. Power uses a 112×14 track and 17 px ivory text. The matched 1920×1080 capture in artifacts/hud/floating-panel.png differed from hotbar.png only in the indicator regions. Seven cheat tests passed, including alignment and underline checks at three resolutions. Flake8 and standard Mypy passed. No gameplay or key changes. Uncommitted pending approval.
+
+### Approved Classic HUD checkpoint
+
+The shared HUD keeps the approved layout, palette and 920×72 panel. Its digits use the Arial fallback with equal advances at 14, 17, 21 and 27 px. Shortcut numbers now use 17 px. The offline tools rasterize icons at high resolution and filter them to their existing footprints. The panel is drawn only when Cheat Mode is enabled.
+
+15 focused application and cheat tests passed, including pixel restoration after disabling the panel, tabular advances and shortcut alignment at three viewport sizes. Flake8 and standard Mypy passed. The 1920×1080 matched gameplay region between the HUD and panel was pixel-identical. Verified both Classic scene manifests' referenced PNGs. This checkpoint includes the approved shared scene and HUD work above.

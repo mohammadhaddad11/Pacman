@@ -1,4 +1,5 @@
 """Desktop raster primitives and shared bitmap typography."""
+from copy import copy
 import json
 from pathlib import Path
 
@@ -43,6 +44,23 @@ class Text:
         }
         self.pages = {size: image(UI_ART / f"type{size}.png")
                       for size in self.advances}
+
+    def hud_copy(self) -> "Text":
+        """Substitute tabular figures while keeping menu pages unchanged."""
+        hud = copy(self)
+        hud.pages = self.pages.copy()
+        digits = image(UI_ART / "hud-digits.png")
+        top = 0
+        for size in (14, 17, 21, 27):
+            cell = size+6
+            height = cell*len(INK)
+            page = self.pages[size].copy()
+            left = glyph("0")*cell
+            page.fill((0, 0, 0, 0), (left, 0, 10*cell, height))
+            page.blit(digits, (left, 0), (0, top, 10*cell, height))
+            hud.pages[size] = page
+            top += height
+        return hud
 
     def width(self, value: str, size: int, tracking: int = 0) -> int:
         """Measure a line using the same advance as rendering."""

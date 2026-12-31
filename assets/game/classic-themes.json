@@ -130,7 +130,48 @@
             "enemy_scale": 0.7
           }
         },
-        {}
+        {
+          "name": "Moonlit Sanctum",
+          "ambient": [
+            "contacts",
+            "glints"
+          ],
+          "scene": {
+            "grid": [
+              11,
+              7
+            ],
+            "bounds": [
+              1824,
+              929
+            ],
+            "fit": [
+              130,
+              84,
+              197,
+              190
+            ],
+            "background": "moonlit.png",
+            "walls": "moonlit-stone.png",
+            "contact": "quiet-contact.png",
+            "flow": "",
+            "basins": [],
+            "torches": [],
+            "water": [],
+            "rates": [],
+            "actor_scales": [
+              1,
+              0.84,
+              1,
+              0.84,
+              0.9
+            ],
+            "gem_height": 30,
+            "sprite_pitch": 124,
+            "player_scale": 0.64,
+            "enemy_scale": 0.7
+          }
+        }
       ]
     },
     {

@@ -7,7 +7,7 @@ import pytest
 
 from app.application import Application, OPTIONS, Page
 from app.graphics import HEIGHT, WIDTH, Text
-from app.moss_court import FOOTER_HEIGHT
+from app.moss_court import FOOTER_HEIGHT, HUD_HEIGHT
 from core.config import Config
 from core.engine import STEP, Engine, Motion, Phase
 from core.maze import Direction
@@ -178,10 +178,10 @@ def test_settings_conflicts_persistence_and_restore(app: Application) -> None:
 
 
 @pytest.mark.parametrize("size", [(960, 600), (1360, 768), (1920, 1080)])
-def test_cheat_bar_stays_outside_maze(
+def test_cheat_indicator_stays_outside_maze(
     app: Application, monkeypatch: pytest.MonkeyPatch, size: tuple[int, int],
 ) -> None:
-    """Render every label and feedback within the reserved footer."""
+    """Check all ten shortcuts, feedback and charge outside the maze."""
     game = start(app)
     surface = pygame.Surface(size)
     app.apply_binding(pygame.K_F12)
@@ -211,23 +211,54 @@ def test_cheat_bar_stays_outside_maze(
 
     assert (board.bounds, board.size, board.point(0, 0)) == before
     assert board.ground is ground
-    labels = [value for value, (_, y, _) in draws.items()
-              if y == size[1]-32]
-    assert [value[0] for value in labels[:-1]] == list("0123456789")
-    assert labels[-1] == "F12 Hide"
-    assert draws["1 Invincible ON"][2] == "mint"
-    assert draws["3 Freeze Foes OFF"][2] == "muted"
-    assert draws["4 +Life"][2] == "gold"
-    assert "Extra life added" in draws
+    assert draws["F12 Cheats"][2] == "gold"
+    assert "Extra life added" in draws and "LV 01" in draws
+    assert draws["Extra life added"][1]+16 <= HUD_HEIGHT
+    assert draws["Invincible"][2] == draws["+Life"][2] == "gold"
+    labels = [v for v, (_, y, _) in draws.items() if y == size[1]-54]
+    keys = [v for v, (_, y, _) in draws.items() if y == size[1]-79]
+    keys.sort(key=lambda key: draws[key][0])
+    assert keys == list("1234567890") and len(labels) == 10
+    positions = [draws[key][0] for key in keys]
+    assert len({b-a for a, b in zip(positions, positions[1:])}) == 1
+    for number, x in zip(keys, positions):
+        color = surface.get_at((x+21, size[1]-32))[:3]
+        assert (color == (225, 180, 95)) == (number == "1")
+    assert draws["1"][2] == "gold" and draws["4"][2] == "muted"
     for value in labels:
         x, y, _ = draws[value]
-        assert x + app.screens.text.width(value, 14) < size[0]
-        assert y-2 >= size[1]-FOOTER_HEIGHT
+        assert 0 <= x < x + app.screens.text.width(value, 14) <= size[0]
+        assert y+16 < size[1]-20
 
+    press(app, pygame.K_6)
+    draws.clear()
+    app.draw_game(surface)
+    assert draws["8.0s"][1]+16 <= HUD_HEIGHT
+    assert draws["Power"][2] == "gold" and draws["6"][2] == "gold"
     press(app, pygame.K_F12)
     draws.clear()
     app.draw_game(surface)
-    assert "F12 Hide" not in draws and "4 +Life" not in draws
+    assert "F12 Cheats" not in draws and "8.0s" not in draws
+
+
+def test_hidden_panel_restores_scene(app: Application) -> None:
+    """Compare every panel pixel before, during and after a toggle."""
+    game = start(app)
+    surface = pygame.Surface((1360, 768))
+    press(app, pygame.K_RIGHT)
+    game.update()
+    panel = surface.subsurface((220, 676, 920, 72))
+    app.draw_game(surface)
+    original = pygame.image.tobytes(panel, "RGB")
+    press(app, app.cheat_key)
+    app.draw_game(surface)
+    assert pygame.image.tobytes(panel, "RGB") != original
+    press(app, app.cheat_key)
+    app.draw_game(surface)
+    assert pygame.image.tobytes(panel, "RGB") == original
+    for size in (14, 17, 21, 27):
+        assert len({app.screens.hud.width(str(i), size)
+                    for i in range(10)}) == 1
 
 
 def test_fullscreen_default_and_window_toggle(

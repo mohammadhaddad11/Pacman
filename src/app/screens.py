@@ -22,6 +22,10 @@ class Screens:
     def __init__(self) -> None:
         """Load immutable interface art."""
         self.text = Text()
+        self.hud = self.text.hud_copy()
+        self.icons = image(UI_ART / "court-icons.png")
+        self.indicators = image(UI_ART / "indicators.png")
+        self.star = image(UI_ART / "score-star.png")
         self.plate = image(UI_ART / "plate.png", alpha=False)
 
     def base(self, screen: pygame.Surface, label: str, fixture: bool) -> None:
@@ -59,36 +63,80 @@ class Screens:
         self.text.put(screen, option, x+16, y+11, 21,
                       "ivory" if selected else "muted")
 
+    def caption(self, screen: pygame.Surface, value: str, x: int, y: int,
+                size: int, ink: str = "ivory") -> None:
+        """Seat native glyphs on a narrow shadow without a backing panel."""
+        self.hud.put(screen, value, x+1, y+2, size, "navy")
+        self.hud.put(screen, value, x, y, size, ink)
+
     def court(self, screen: pygame.Surface, view: Snapshot,
-              renderer: Renderer, feedback: str | None = "") -> None:
-        """Reserve one compact HUD row and a short controls footer."""
-        w, h = screen.get_size()
+              renderer: Renderer, duration: int, message: str = "") -> None:
+        """Keep the required Classic counters over the upper masonry."""
+        w = screen.get_width()
         screen.fill(BG)
         renderer.draw(screen, view)
-        self.text.put(screen, renderer.label(view.level)[0], 18, 13, 27)
-        self.text.put(screen, f"Classic  /  {view.level:02}/{view.total:02}",
-                      18, 44, 14, "muted")
+        pad = max(20, w//56)
+        x = pad
+        for _ in range(1 if view.lives > 5 else view.lives):
+            screen.blit(self.icons, (x, 9), (0, 0, 24, 24))
+            x += 29
+        if view.lives > 5 or not view.lives:
+            count = str(view.lives)
+            self.caption(screen, count, x, 8, 21)
+            x += self.hud.width(count, 21)+6
+        self.caption(screen, f"LV {view.level:02}", x+12, 12, 17, "gold")
         seconds = ceil(view.remaining)
-        fields = (("SCORE", str(view.score)), ("LIVES", str(view.lives)),
-                  ("TIME", f"{seconds//60}:{seconds % 60:02}"),
-                  ("GEMS", str(len(view.gums))),
-                  ("POWER", f"{view.power:.1f}s" if view.power else "-"))
-        step = min(124, (w-246)//5)
-        for i, (label, value) in enumerate(fields):
-            x = w-step*(5-i)
-            self.text.put(screen, label, x, 14, 14, "muted")
-            self.text.put(screen, value, x, 35, 21)
-        rule(screen, (0, 67, w, 1), LINE)
-        rule(screen, (0, h-34, w, 1), LINE)
-        if view.phase is Phase.PLAY:
-            hint = "Arrows / WASD  Move     Esc  Pause     F11  Fullscreen"
-        elif view.phase is Phase.PAUSE:
-            hint = "Up / Down  Select     Enter  Confirm     Esc  Resume"
-        else:
-            hint = ""
-        if feedback is not None:
-            self.text.put(screen, feedback or hint, 18, h-24, 14,
-                          "gold" if feedback else "muted")
+        timer = f"{seconds//60}:{seconds % 60:02}"
+        self.caption(screen, timer, (w-self.hud.width(timer, 27))//2, 4, 27)
+        if view.power:
+            self.power_meter(screen, view.power, duration)
+        score = str(view.score)
+        gems = str(len(view.gums))
+        x = w-pad-self.hud.width(score, 21)
+        self.caption(screen, score, x, 8, 21, "gold")
+        screen.blit(self.star, (x-31, 9))
+        x -= 60+self.hud.width(gems, 21)
+        self.caption(screen, gems, x, 8, 21)
+        screen.blit(self.icons, (x-30, 9), (24, 0, 24, 24))
+        if message:
+            self.caption(screen, message, pad, 48, 14)
+
+    def power_meter(self, screen: pygame.Surface, remaining: float,
+                    duration: int) -> None:
+        """Align the sword and live charge directly below the clock."""
+        value = f"{max(.1, remaining):.1f}s"
+        x = (screen.get_width()-151-self.hud.width(value, 17))//2
+        screen.blit(self.indicators, (x, 38), (96, 48, 24, 24))
+        screen.blit(self.indicators, (x+30, 43), (124, 48, 112, 14))
+        width = max(8, round(106*min(1., remaining/duration)))
+        screen.blit(self.indicators, (x+33, 46), (124, 64, width-4, 8))
+        screen.blit(self.indicators, (x+29+width, 46), (226, 64, 4, 8))
+        self.caption(screen, value, x+151, 40, 17)
+
+    def cheat_strip(self, screen: pygame.Surface, binding: str,
+                    toggles: dict[int, bool], flash: int | None) -> None:
+        """Group shortcuts on one transparent panel above the bottom edge."""
+        w, h = screen.get_size()
+        names = ("Reset", "Invincible", "Skip", "Freeze", "+Life",
+                 "2x Speed", "Power", "Timer", "Restart", "Levels")
+        left, y = (w-920)//2, h-92
+        screen.blit(self.indicators, (left, y), (0, 76, 920, 72))
+        title = f"{binding} Cheats"
+        self.caption(screen, title, left+52-self.hud.width(title, 14)//2,
+                     y+28, 14, "gold")
+        for index, number in enumerate((*range(1, 10), 0)):
+            x = left+152+index*80
+            enabled = toggles.get(number, False)
+            active = enabled or (number not in toggles and number == flash)
+            self.caption(screen, str(number), x-21, y+13, 17,
+                         "gold" if enabled else "muted")
+            screen.blit(self.indicators, (x-5, y+11),
+                        (number*24, 24 if active else 0, 24, 24))
+            label = names[number]
+            self.caption(screen, label, x-self.hud.width(label, 14)//2,
+                         y+38, 14, "gold" if active else "ivory")
+            if enabled:
+                rule(screen, (x-12, y+60, 24, 2), (225, 180, 95))
 
     def gameplay(self, screen: pygame.Surface, view: Snapshot,
                  renderer: Renderer, mode: str, fixture: bool,
@@ -126,11 +174,6 @@ class Screens:
         if feedback is not None:
             self.text.put(screen, feedback or hint, 35, 706, 14,
                           "gold" if feedback else "muted", 1)
-
-    def cheat_status(self, screen: pygame.Surface, court: bool) -> None:
-        """Draw the active indicator inside the existing header."""
-        x, y = (165, 16) if court else (451, 45)
-        self.text.put(screen, "CHEAT MODE ACTIVE", x, y, 14, "gold")
 
     def cheat_bar(self, screen: pygame.Surface, court: bool, binding: str,
                   toggles: dict[int, bool], flash: int | None,

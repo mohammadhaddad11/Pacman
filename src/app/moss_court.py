@@ -123,6 +123,9 @@ class MossCourt:
         if (stone := self.lit_stone.get((key, x, y))) is not None:
             dest.blit(stone, (x-self.rects[key][4], y-self.rects[key][5]))
             return
+        if key == "corner_marker":
+            centered(dest, self.corner_marker, (x, y))
+            return
         slot, sep, frame = key.partition(":")
         if sep:
             atlas, rects = self.actor_variants[int(slot)]
@@ -164,6 +167,9 @@ class MossCourt:
         self.prepare_variants(maze, actors)
         self.atlas = image(UI_ART / f"{self.tileset}{size}.png")
         self.rects = tables[str(size)]
+        relic = self.atlas.subsurface(self.rects["relic"][:4])
+        self.corner_marker = pygame.transform.smoothscale(
+            relic, (round(size*.13), round(size*.20)))
         self.ground = pygame.Surface(bounds).convert()
         if self.maze is not maze:
             self.particles = Particles(self.disabled)
@@ -398,6 +404,15 @@ class MossCourt:
         for row, col in view.gums | view.supers:
             x, y = self.point(row+.5, col+.5)
             key = "relic" if (row, col) in view.supers else "gem"
+            # Both actors and power gems must start in the four corners.
+            if (key == "relic" and view.level <= 2 and any(
+                    e.state is not EnemyState.RESPAWNING
+                    and abs(e.row-row) < .45 and abs(e.col-col) < .48
+                    for e in view.enemies)):
+                dx = round(self.size*.32) * (1 if col else -1)
+                entries.append((row+.97, "corner_marker", x+dx,
+                                y+self.height//6))
+                continue
             lift = self.height//12
             pos = row*19+col*31
             if "float" not in self.disabled:

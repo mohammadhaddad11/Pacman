@@ -413,22 +413,38 @@ class Application:
             message, flash = self.cheat_message, self.cheat_flash
         footer = None if game.cheat_enabled else message
         if use_court:
-            ui.court(screen, view, self.moss_court, footer)
+            ui.court(screen, view, self.moss_court, self.config.power_seconds,
+                     message)
             if self.visual_dev:
-                y = screen.get_height() - (17 if game.cheat_enabled else 24)
-                ui.text.put(screen, "UNRANKED PREVIEW   F5 Reload   F8 Forest",
-                            screen.get_width()-344, y, 14, "gold")
+                ui.caption(screen, "UNRANKED PREVIEW",
+                           screen.get_width()-170, 48, 14, "gold")
         else:
             ui.gameplay(screen, view, self.renderer, self.mode, self.fixture,
                         footer)
         if game.cheat_enabled:
             toggles = {1: game.safe, 3: game.freeze, 5: game.fast,
                        7: game.frozen_remaining is not None}
-            ui.cheat_status(screen, use_court)
-            ui.cheat_bar(screen, use_court, key_label(self.cheat_key),
-                         toggles, flash, message)
+            binding = key_label(self.cheat_key)
+            if use_court:
+                toggles[6] = view.power > 0
+                ui.cheat_strip(screen, binding, toggles, flash)
+            else:
+                ui.text.put(screen, "CHEAT MODE ACTIVE", 451, 45, 14, "gold")
+                ui.cheat_bar(screen, False, binding, toggles, flash, message)
         if game.phase is Phase.PAUSE and self.level_pick is None:
-            ui.modal(screen, "Paused", "The stage clock is stopped.")
+            detail = "The stage clock is stopped."
+            if use_court:
+                title = self.moss_court.label(view.level)[0]
+                detail = f"Classic   /   Level {view.level:02}   /   {title}"
+            ui.modal(screen, "Paused", detail)
+            if use_court:
+                ui.text.put(screen, "Arrows / WASD   Move    F11   Fullscreen",
+                            326, 439, 14, "muted")
+                if self.visual_dev:
+                    ui.text.put(screen, "F5   Reload     F8   Forest",
+                                327, 312, 14, "muted")
+                ui.text.put(screen, "Up / Down   Select      Enter   Confirm"
+                            "      Esc   Resume", 326, 458, 14, "gold")
             ui.option(screen, "Resume", 326, 337, 434, not self.pause_selected)
             ui.option(screen, "Main menu", 326, 391, 434,
                       bool(self.pause_selected))
