@@ -69,16 +69,18 @@ def palette(nodes: dict[Point, int]) -> dict[Point, int]:
     return stones
 
 
-def placement(x: int, y: int, mask: int, field: pygame.Rect
+def placement(x: int, y: int, mask: int, field: pygame.Rect,
+              half_row: int = 37, pitch: int = 62
               ) -> tuple[pygame.Rect, int]:
     """Meet the exterior on a full top plane with no legacy edge fragments."""
-    cx = field.left+x*62
-    cy = field.top+y*37
-    rect = pygame.Rect(cx-31, cy-31, 62, 37 if mask & S else 70)
+    cx = field.left+x*pitch
+    cy = field.top+y*half_row
+    rect = pygame.Rect(cx-pitch//2, cy-31, pitch,
+                       half_row if mask & S else 70)
     profile = mask
     if y == 1:
-        rect.y -= 6
-        rect.h = 43
+        rect.y = field.top
+        rect.h = 2*half_row-31
         profile = 16
     elif cy == field.bottom:
         profile = 17
@@ -111,12 +113,13 @@ class SunveilCourt(FullHDCourt):
             cx, cy = self.point(y/2, x/2)
             if y == 0:
                 continue
-            rect, profile = placement(x, y, mask, field)
+            pitch = self.size//2
+            rect, profile = placement(x, y, mask, field, self.height//2, pitch)
             clip = rect.clip(field)
             if not clip:
                 continue
             key = f'wall_stone_{x}_{y}'
-            sx = 62*stones[x, y]+clip.x-rect.x
+            sx = pitch*stones[x, y]+clip.x-rect.x
             sy = 70*profile+clip.y-rect.y
             self.rects[key] = [sx, sy, clip.w, clip.h, 0, 0]
             self.scenery.append((y/2, key, clip.x, clip.y))

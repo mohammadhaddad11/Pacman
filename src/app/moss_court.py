@@ -65,6 +65,9 @@ class MossCourt:
     """Translate immutable engine snapshots into ground-sorted sprite blits."""
 
     paved_backdrop = False
+    actor_scales: tuple[float, ...] = ()
+    centered_gems = False
+    sprite_pitch = 0
     tileset = "moss"
     actor_set = "moss-actors"
     floor_keys: tuple[str, ...] = ("floor0", "floor1", "floor2", "floor3")
@@ -153,12 +156,14 @@ class MossCourt:
         actors = json.loads(metadata.read_text("utf-8"))
         size, row, x, y = self.fit(maze, bounds, sizes, actors)
         self.size, self.height, self.x, self.y = size, row, x, y
+        size = self.sprite_pitch or size
+        self.sprite_size = size
         self.actor_atlas = image(UI_ART / f"{self.actor_set}{size}.png")
         self.actors = actors[str(size)]
         self.bounds = bounds
         self.prepare_variants(maze, actors)
-        self.atlas = image(UI_ART / f"{self.tileset}{self.size}.png")
-        self.rects = tables[str(self.size)]
+        self.atlas = image(UI_ART / f"{self.tileset}{size}.png")
+        self.rects = tables[str(size)]
         self.ground = pygame.Surface(bounds).convert()
         if self.maze is not maze:
             self.particles = Particles(self.disabled)
@@ -208,7 +213,7 @@ class MossCourt:
         self.prepare_exterior(maze)
         self.maze = maze
         self.prepare_lighting(maze)
-        self.contacts = contact_stamps(self.size, self.height,
+        self.contacts = contact_stamps(self.sprite_size, self.height,
                                        self.settings.lighting)
         self.lighting = self.settings.lighting
 
@@ -330,7 +335,7 @@ class MossCourt:
         w, h = self.bounds
         floor_w = maze.width*self.size
         floor_h = maze.height*self.height
-        cache = {self.size: self.actor_atlas}
+        cache = {self.sprite_size: self.actor_atlas}
         self.actor_variants.clear()
 
         def fits(table: dict[str, list[int]]) -> bool:
@@ -339,14 +344,14 @@ class MossCourt:
                 row = self.height//2
                 if any((ax > self.x+half,
                         sw-ax > w-self.x-floor_w+half,
-                        ay+round(self.size*.128) > self.y+row,
+                        ay+round(self.sprite_size*.128) > self.y+row,
                         sh-ay > h-self.y-floor_h+row)):
                     return False
             return True
 
-        for factor in self.settings.actors:
+        for factor in self.actor_scales or self.settings.actors:
             sizes = sorted(map(int, tables),
-                           key=lambda size: abs(size-self.size*factor))
+                           key=lambda size: abs(size-self.sprite_size*factor))
             size = next((s for s in sizes if fits(tables[str(s)])), self.size)
             if size not in cache:
                 cache[size] = image(UI_ART / f"{self.actor_set}{size}.png")
@@ -369,7 +374,7 @@ class MossCourt:
             if lighting.surfaces != self.lighting.surfaces:
                 self.prepare_lighting(view.maze)
             if replace(self.lighting, surfaces=lighting.surfaces) != lighting:
-                self.contacts = contact_stamps(self.size, self.height,
+                self.contacts = contact_stamps(self.sprite_size, self.height,
                                                lighting)
             self.lighting = lighting
         self.frame.blit(self.ground, (0, 0))
@@ -397,6 +402,12 @@ class MossCourt:
             pos = row*19+col*31
             if "float" not in self.disabled:
                 lift += round(.031*self.size*sin(t*2.7+pos))
+            if self.centered_gems:
+                # Center the pickup between the front lip and next cap.
+                y -= round(self.height*.04)
+                lift = -self.rects[key][3]//2
+                if "float" not in self.disabled:
+                    lift += round(sin(t*2.7+pos))
             if "gem_shadow" in self.contacts:
                 entries.append((row+.498, "gem_shadow", x, y+1))
             halo = f"{key}_halo"
@@ -438,7 +449,7 @@ class MossCourt:
                 if element+"_glow" not in self.disabled:
                     glow = int((1+sin(t*4.2+slot))*1.49)
                     entries.append((depth-.003, f"{element}_glow{glow}", x, y))
-                y -= round(hop_height*self.size*.128)
+                y -= round(hop_height*self.sprite_size*.128)
             if shadow in self.contacts:
                 entries.append((depth-.004, shadow, x, shadow_y))
             if actor.state is EnemyState.FRIGHTENED:
@@ -447,7 +458,7 @@ class MossCourt:
             entries.append((depth, f"{slot}:{key}", x, y))
         for key, r, c, rise in self.particles.samples(t):
             x, y = self.point(r, c)
-            entries.append((r+.025, key, x, y-round(rise*self.size)))
+            entries.append((r+.025, key, x, y-round(rise*self.sprite_size)))
         for _, key, x, y in sorted(entries, key=lambda e: e[0]):
             self.stamp(self.frame, key, x, y)
         screen.blit(self.frame, (0, HUD_HEIGHT))

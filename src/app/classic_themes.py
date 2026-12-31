@@ -9,7 +9,18 @@ Point = tuple[int, int]
 Rect = tuple[int, int, int, int]
 
 
-class Scene(TypedDict):
+class SceneStyle(TypedDict, total=False):
+    """Optional per-scene presentation settings."""
+
+    player_scale: float
+    enemy_scale: float
+    sprite_pitch: int
+    actor_scales: list[float]
+    torch_gain: float
+    gem_height: int
+
+
+class Scene(SceneStyle):
     """Register a painted scene to an existing maze projection."""
 
     grid: Point

@@ -72,6 +72,10 @@ class TempleCourt(SunveilCourt):
         scene = self.theme.get('scene')
         self.hd = (scene is not None and self.settings.boundary.enabled
                    and tuple(scene['grid']) == (maze.width, maze.height))
+        self.actor_scales = (tuple(scene.get('actor_scales', ()))
+                             if self.hd and scene else ())
+        self.sprite_pitch = (scene.get('sprite_pitch', 0)
+                             if scene and self.hd else 0)
         self.new_stone = self.hd
         if scene is not None and self.hd:
             size, row, x, y = scene['fit']
@@ -125,7 +129,18 @@ class TempleCourt(SunveilCourt):
     def prepare(self, maze: Maze, bounds: tuple[int, int]) -> None:
         """Cache small soft stamps at the active projection's scale."""
         super().prepare(maze, bounds)
-        unit = self.size
+        scene = self.theme.get('scene')
+        height = scene.get('gem_height', 0) if self.hd and scene else 0
+        self.centered_gems = bool(height)
+        if height:
+            rect = self.rects['gem']
+            width = round(rect[2]*height/rect[3])
+            gem = self.atlas.subsurface(rect[:4])
+            self.gem_sprite = pygame.transform.smoothscale(
+                gem, (width, height))
+            self.rects['gem'] = [0, 0, width, height, width//2, height]
+        self.torch_gain = scene.get('torch_gain', 1.) if scene else 1.
+        unit = self.sprite_size
         self.shine = 'glints' in self.effects and 'glints' not in self.disabled
         self.halo = ellipse(round(unit*.83), round(unit*.74),
                             (255, 151, 48), .16)
@@ -135,13 +150,49 @@ class TempleCourt(SunveilCourt):
         self.motes = [(rng.random(), rng.random(), rng.uniform(8, 14))
                       for _ in range(46 if 'dust' in self.effects else 0)]
         self.spark = self.atlas.subsurface(self.rects['glint'][:4]).copy()
+        scales = self.actor_scales or (1.,)*5
+        slime, brute, player = scales[0], scales[1], scales[-1]
+        if self.hd and scene:
+            hero = scene.get('player_scale', 1.)
+            enemy = scene.get('enemy_scale', 1.)
+            self.scale_characters(hero, enemy)
+            player *= hero
+            brute *= enemy
+            slime *= enemy
         self.feet = {
             name: ellipse(round(unit*width), round(self.height*.12),
                           (13, 8, 6), strength)
-            for name, width, strength in [('player', .22, .36),
-                                          ('brute', .27, .34)] +
-            [(f'hop{i}', .25-.012*i, .32-.054*i) for i in range(6)]
+            for name, width, strength in [('player', .22*player, .36),
+                                          ('brute', .27*brute, .34)] +
+            [(f'hop{i}', (.25-.012*i)*slime, .32-.054*i) for i in range(6)]
         }
+
+    def scale_characters(self, hero: float, enemy: float) -> None:
+        """Resize each pose once, keeping the ground point under its feet."""
+        cache: dict[tuple[int, float], tuple[
+            pygame.Surface, dict[str, list[int]]]] = {}
+        for slot, (atlas, frames) in enumerate(self.actor_variants):
+            factor = hero if slot == len(self.actor_variants)-1 else enemy
+            if factor == 1.:
+                continue
+            source = id(atlas), factor
+            if source not in cache:
+                aw, ah = atlas.get_size()
+                size = round(aw*factor)+1, round(ah*factor)+1
+                scaled = pygame.Surface(size, pygame.SRCALPHA)
+                poses = {}
+                for key, rect in frames.items():
+                    x, y, w, h, ax, ay = rect
+                    left, top = round(x*factor), round(y*factor)
+                    width, height = round(w*factor), round(h*factor)
+                    frame = atlas.subsurface((x, y, w, h))
+                    sprite = pygame.transform.smoothscale(
+                        frame, (width, height))
+                    scaled.blit(sprite, (left, top))
+                    poses[key] = [left, top, width, height,
+                                  round(ax*factor), round(ay*factor)]
+                cache[source] = scaled, poses
+            self.actor_variants[slot] = cache[source]
 
     def draw(self, screen: pygame.Surface, view: Snapshot) -> None:
         """Stage the ambient pass after the game clock has advanced."""
@@ -184,7 +235,7 @@ class TempleCourt(SunveilCourt):
                 pulse = .64
                 if 'torch' not in self.disabled:
                     pulse += .22*sin(4*t+2*i)+.11*sin(7.1*t+i)
-                self.halo.set_alpha(round(255*pulse))
+                self.halo.set_alpha(round(255*pulse*self.torch_gain))
                 centered(dest, self.halo, (x, y+round(.1*self.size)))
         w, h = self.bounds
         for i, (u, v, period) in enumerate(self.motes):
@@ -207,7 +258,11 @@ class TempleCourt(SunveilCourt):
         if ('contacts' in self.effects and key in self.feet and
                 key in self.contacts):
             centered(dest, self.feet[key], (x, y))
-        super().stamp(dest, key, x, y)
+        if self.centered_gems and key == 'gem':
+            ax, ay = self.rects[key][4:]
+            dest.blit(self.gem_sprite, (x-ax, y-ay))
+        else:
+            super().stamp(dest, key, x, y)
         if self.shine and key in ('gem', 'relic'):
             col = (x-self.x)//self.size
             row = (y-self.y)//self.height
