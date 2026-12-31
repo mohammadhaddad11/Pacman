@@ -11,7 +11,7 @@ import pytest
 
 from app.application import Application, MOVE, OPTIONS, Page
 from app.highscores import Score
-from classic.renderer import ClassicRenderer
+from app.dungeon import DungeonRenderer
 from core.config import Config
 from core.engine import Phase
 from core.maze import MazeError
@@ -40,7 +40,7 @@ def start_classic(app: Application) -> None:
     app.selected = OPTIONS.index("Classic Mode")
     app.key(pygame.K_RETURN)
     assert app.page is Page.GAME and app.engine is not None, app.message
-    assert isinstance(app.renderer, ClassicRenderer)
+    assert isinstance(app.renderer, DungeonRenderer)
 
 
 @pytest.mark.parametrize("win", [True, False])

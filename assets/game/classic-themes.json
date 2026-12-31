@@ -1,0 +1,153 @@
+{
+  "defaults": {
+    "name": "Classic",
+    "tileset": "moss",
+    "floor": [
+      "floor0",
+      "floor1",
+      "floor2",
+      "floor3"
+    ],
+    "decorations": true,
+    "actors": "moss-actors",
+    "slimes": [
+      "nature",
+      "ice"
+    ],
+    "ambient": []
+  },
+  "worlds": [
+    {
+      "id": "world-1",
+      "levels": [
+        {
+          "name": "Moss Court",
+          "ambient": [
+            "torch",
+            "dust",
+            "contacts",
+            "glints",
+            "water"
+          ],
+          "scene": {
+            "grid": [
+              11,
+              7
+            ],
+            "bounds": [
+              1920,
+              978
+            ],
+            "fit": [
+              124,
+              74,
+              287,
+              276
+            ],
+            "background": "temple.png",
+            "walls": "temple-stone.png",
+            "contact": "temple-contact.png",
+            "flow": "temple-water.png",
+            "basins": [
+              [
+                386,
+                210
+              ],
+              [
+                1528,
+                210
+              ],
+              [
+                134,
+                866
+              ],
+              [
+                1786,
+                857
+              ]
+            ],
+            "torches": [
+              [
+                759,
+                168
+              ],
+              [
+                1177,
+                168
+              ],
+              [
+                805,
+                859
+              ],
+              [
+                1134,
+                859
+              ]
+            ],
+            "water": [
+              [
+                297,
+                55,
+                186,
+                197
+              ],
+              [
+                1438,
+                45,
+                187,
+                205
+              ],
+              [
+                0,
+                486,
+                254,
+                492
+              ],
+              [
+                1680,
+                560,
+                208,
+                379
+              ]
+            ],
+            "rates": [
+              14,
+              15.3,
+              16,
+              14.7
+            ]
+          }
+        },
+        {}
+      ]
+    },
+    {
+      "id": "world-2",
+      "levels": [
+        {},
+        {}
+      ]
+    },
+    {
+      "id": "world-3",
+      "levels": [
+        {},
+        {}
+      ]
+    },
+    {
+      "id": "world-4",
+      "levels": [
+        {},
+        {}
+      ]
+    },
+    {
+      "id": "world-5",
+      "levels": [
+        {},
+        {}
+      ]
+    }
+  ]
+}

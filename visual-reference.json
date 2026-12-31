@@ -1,0 +1,18 @@
+# Playable 9x7 visual review board. Fixture scores are disabled.
+{
+  "maze_source": "fixture",
+  "width": 9,
+  "height": 7,
+  "level_max_time": 110,
+  "lives": 3,
+  "seed": 42,
+  "points_per_pacgum": 10,
+  "points_per_super_pacgum": 50,
+  "points_per_ghost": 200,
+  "power_seconds": 8,
+  "respawn_seconds": 6,
+  "warlord_cooldown": 12,
+  "cheat_mode": true,
+  "enable_traps": false,
+  "enable_enemy_abilities": false
+}

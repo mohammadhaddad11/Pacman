@@ -3,7 +3,9 @@ import os
 from pathlib import Path
 import sys
 
-from core.config import load
+sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
+
+from core.config import load  # noqa: E402
 
 
 def warning(message: str) -> None:

@@ -11,7 +11,7 @@ Source reference: [official MLX CLXV 2.5 header](https://raw.githubusercontent.c
 | `image.load` | `mlx_png_file_to_image` in CLXV. Its header warns that PNG support is incomplete. Test the prepared files on the campus build. |
 | `Surface.convert`, `convert_alpha` | MLX exposes image byte layout. There is no exposed convenience conversion function in the referenced header. Verify acceptance or remove the convenience calls. |
 | `Surface.blit` | Whole bitmap presentation maps to `mlx_put_image_to_window`. Atlas subrectangle copying and offscreen composition need a pixel-buffer implementation or explicit acceptance as equivalent. Runtime sprites use baked binary alpha. |
-| `display.get_driver`, `image.save` | Used only in `scripts/capture.py` for test evidence, outside the game executable. |
+| `display.get_driver`, `image.save` | Used only in `tools/capture.py` for test evidence, outside the game executable. |
 
 The game uses Python's monotonic clock and sleeps, and implements pathfinding, collision, interpolation and animation timing in its own code. Pillow image preparation runs offline. Final compliance remains open until M4 resolves the uncertain operations against the target library.
 
@@ -21,4 +21,47 @@ The prototype uses the same candidate CLXV window, input-event, PNG-load, buffer
 
 ## Classic Moss Court pilot
 
-The pilot composes static ground, shadows, foot-anchored sprites and localized torch light with prepared PNG atlas blits. Sprite scaling, opacity falloff and material preparation run offline. Its runtime operations fall under the existing surface, fill, clipped-image copy and presentation mappings. Partial alpha still requires verification on the campus MLX backend.
+The pilot composes static ground, shadows, foot-anchored sprites and localized torch light with prepared PNG atlas blits. Sprite scaling and material preparation run offline. The lighting pilot builds its falloff masks in software when the applicable settings or geometry change. Its runtime operations fall under the existing surface, fill, clipped-image copy and presentation mappings. Partial alpha still requires verification on the campus MLX backend.
+
+Classic Level 1 chooses among prepared atlas sizes after a window resize. The existing display-mode and bitmap-blit APIs present the result. SDL resize notifications and desktop-size discovery still need comparison with the campus MLX backend. The preview uses no runtime image scaling.
+
+The woodland backdrop is resized in Python from RGB byte buffers when the fitted image dimensions change. Pygame reads and constructs the pixel buffers and performs the existing blit. The equivalent MLX-side operation is creating and accessing an image buffer with `mlx_new_image` and `mlx_get_data_addr`. No Pygame graphical transform is used.
+
+The Cheat Bar reuses prepared bitmap glyphs and the existing footer bands. Fullscreen centers fixed-layout screens by copying an unscaled image into the display buffer. Moss Court still fits its board to the native display area. The fullscreen window-mode operation was already present for Moss Court. This change makes it the startup default on supported desktops and exposes the same toggle throughout the application.
+
+Moss Court lighting creates bounded stamp buffers with `pygame.image.frombytes`, copies or views image regions with `subsurface` and `copy`, and uses `BLEND_RGB_ADD` and `BLEND_RGB_MULT` in the static cache. The candidate MLX equivalents are image allocation through `mlx_new_image`, row or clipped region access through `mlx_get_data_addr`, and software channel addition or multiplication. Addition saturates at 255. These lighting operations preserve the sprite alpha channel and need no shader or graphical transform. The campus backend still needs verification.
+
+The boundary pilot uses prepared size pages, clipped atlas copies and the existing world depth order. External rock faces, moss masks and arch sizing are baked offline. At runtime the renderer selects a page and copies registered sprite rectangles, using the audited image-buffer operations above. It adds no runtime projection, sprite transform or shader.
+
+The full-HD temple study composes the supplied sheets offline with Pillow. Its preview uses the existing CPU image-buffer import, clipped alpha copy and depth-sorted atlas blits. MiniLibX equivalents are a prepared image buffer populated through `mlx_get_data_addr` and final window presentation with `mlx_put_image_to_window`. The full-scene fit uses integer layout arithmetic.
+
+The full-HD interior sockets and footprint shadows use native-size atlas regions. Clipping at the floor boundary changes only source rectangles and destination offsets. The corresponding MiniLibX operation is a bounded copy through the image data buffer. The approved full-HD surround is an offline cache of the existing modular composition at its original projection. The runtime uses the existing image-load and buffer-blit paths.
+
+The continuous wall layout emits source rectangles from an offline Pygame-compatible atlas, with the same clipped image copies and ground-depth sorting as the existing renderer. Runtime candidates in MiniLibX remain rectangle copies through `mlx_get_data_addr` and presentation through `mlx_put_image_to_window`. Source resampling and perspective correction are offline.
+
+
+The opt-in Blender wall preview uses offline renders of the 15 nonempty topology masks and eight engraved elbow alternatives. Runtime placement uses the existing maze-edge graph, depth order, floor clipping, and PNG atlas blits. The matching MiniLibX operation is the existing bounded pixel-buffer copy and alpha composition. Blender is used only during asset preparation.
+
+
+The procedural 2.5D preview builds disjoint ground rectangles, then composes cap, face, terminal and detail planes into a static atlas per maze. It uses surface allocation, rectangle fills, clipped alpha blits, and RGBA buffer reads and writes for edge wear. Candidate CLXV equivalents are `mlx_new_image`, `mlx_get_data_addr`, bounded software pixel writes and source-over copies, followed by the existing image presentation. The experimental renderer uses no runtime resampling, shader, or 3D API. The campus backend verification remains pending.
+
+
+The Blender component preview substitutes individually baked RGBA rectangles into the existing procedural depth atlas. Native image regions and offsets use the same clipped copy, alpha compositing, and image-buffer equivalents. Geometry sculpting, orthographic rendering, lighting and ambient occlusion are entirely offline. The varied joint layout uses integer arithmetic and the existing proportional surface packing.
+
+## Sunveil HD review
+
+The opt-in experiments/sunveil launcher uses pre-baked RGBA PNG pages, rectangular clipping, a contact shadow blit to the cached floor and the existing depth-sorted atlas blitter. These use the PNG decode, offscreen source-over buffer copy and presentation equivalents above. All artwork resampling, profiling and color processing run offline. The validation and capture tools alone inspect pixel values and serialize frames. Campus backend validation remains open.
+
+The optional Sunveil Threshold surround uses native atlas copies under a transparent portal, the existing ambient pixel multiply and additive torch buffer operations, and a precomputed RGBA contact stamp. MiniLibX equivalents are bounded image-buffer copies, integer channel blends and presentation through the existing image path. All facade scaling and masking occur in the offline kit bake.
+
+Sunlight reuses the Sunveil depth pass, game clock and contact stamps. Each frame uses native rectangular copies of the water highlight atlas and bounded additive RGB light buffers before the first depth sprite. Foot shadows use source-over alpha at the existing shadow depth. These correspond to software channel operations in an MLX image buffer before presentation. No runtime resampling or GPU effects. The optional video encoder runs solely during offline review capture.
+
+The southern panorama uses one pre-registered background blit. Subsurfaces constrain existing additive torch buffer writes to the unchanged court and the two newly registered lamps below it. Each maps to a clipped region of an MLX image with its original stride. Resampling and comparison readback are offline only.
+
+TempleCourt uses the existing Sunveil image copies, contact stamps and additive cascade/torch buffers. The continuous floor bypasses the old tile copies at HD. Atlas material preparation, background registration and flow masks run offline. No new runtime graphics operations.
+
+TempleCourt polish uses small cached RGBA stamps and the existing glint atlas region. Surface.set_alpha scales source coverage before source-over blits, equivalent to multiplying each pixel alpha by the stamp opacity in the MLX image buffer. The fixed basin overlays use existing RGB addition once during setup.
+
+### Classic theme presentation
+
+The shared Classic renderer presents painted scenes in a fixed art coordinate space. Canvas preparation and depth ordering use the existing image operations. At a different viewport size, one aspect-preserving software resample is equivalent to filtering source pixels into an MLX image buffer before presentation. The HUD is drawn at the native window size. Modular themes continue to use native baked sprite sizes.

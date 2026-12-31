@@ -1,2 +1,2 @@
 [flake8]
-extend-exclude = .venv,build,dist,Pacman.whl
+extend-exclude = .venv,build,dist,Pacman.whl,experiments,artifacts

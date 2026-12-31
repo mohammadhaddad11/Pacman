@@ -1,0 +1,5 @@
+{
+  "camera": "full",
+  "slimes": ["nature", "ice"],
+  "disabled_effects": []
+}

@@ -1,0 +1,2 @@
+# Keep the assigned wheel contents byte-for-byte when Git checks them out.
+/Pacman.whl/** -text -whitespace

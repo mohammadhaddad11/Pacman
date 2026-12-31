@@ -29,10 +29,32 @@ For an explicit development fixture preview, launch `python3 pac-man.py preview.
 | Up / Down, Enter | Choose menu options |
 | Arrow keys or WASD | Move and buffer the next legal turn |
 | Esc or P | Pause or resume |
+| F11 | Switch between fullscreen and a window |
 | Esc | Return from information or score entry |
-| F1–F6 | Invincibility, skip, freeze, add life, speed, power when enabled |
+| F3 (default) | Toggle Cheat Mode during a run |
 
 Clear the ordinary gems to advance. Four corner relics score more and temporarily make monsters edible. Timeouts cost a life and restart the stage clock. Adventure attacks and traps have a visible warning before damage becomes active.
+
+The game starts fullscreen when the desktop can fit the 1100x740 interface. Press F11 to switch to a window.
+
+### Cheat Mode
+
+Cheat Mode can be toggled using F3 by default. This key can be changed in Settings. Choose **Change key**, then press an unused letter or function key. **Restore default (F3)** saves the original binding. Movement, pause, fullscreen, visual preview and numeric cheat controls are reserved. The binding is saved beside the highscore file in a file ending in `.keybindings.json`.
+
+| Key | Action while Cheat Mode is active |
+| --- | --- |
+| 1 | Toggle invincibility |
+| 2 | Skip the current level |
+| 3 | Toggle enemy freeze |
+| 4 | Add one life |
+| 5 | Toggle 2x player speed |
+| 6 | Activate Super Gum |
+| 7 | Toggle the stage timer freeze |
+| 8 | Restart the same maze with fresh collectibles and a fresh timer |
+| 9 | Open the level selector. Use Up / Down, Enter to load or Esc to cancel. |
+| 0 | Clear persistent cheat effects |
+
+The Cheat Bar appears in the footer while Cheat Mode is enabled. It shows every shortcut, the current activation key, green ON states, and brief feedback for one-shot actions. The number row and numeric keypad both work. Restarting or selecting a level carries over score and lives. Switching off Cheat Mode clears all persistent cheat effects, including extra Super Gum time granted through cheats. A run becomes permanently unranked once a cheat is applied, and its score cannot be submitted.
 
 ## Configuration
 
@@ -48,7 +70,7 @@ One JSON file is required. Whole lines starting with a hash after optional white
 | points_per_pacgum / points_per_super_pacgum / points_per_ghost | 10 / 50 / 200 | Nonnegative integers up to 10000 |
 | power_seconds / respawn_seconds | 8 / 6 | 1–60 / 1–90 |
 | warlord_cooldown | 12 | 3–60 seconds |
-| cheat_mode | false | Boolean |
+| cheat_mode | false | Boolean. Start each run with Cheat Mode enabled. |
 | enable_traps / enable_enemy_abilities | true / true | Adventure-only switches |
 | maze_source | external | external or fixture |
 | highscore_filename | highscores.json | File path relative to the config directory, or an absolute path |
@@ -61,7 +83,7 @@ The game loads a JSON top ten at startup and adds qualifying scores at game end.
 
 ## Maze Generation
 
-The adapter calls the assigned `mazegenerator.MazeGenerator` constructor with `perfect=False` and validates the north/east/south/west wall masks from its `.maze` property. The first-stage seed is fixed by config, including zero, and later seeds are randomly drawn for each run. Validation covers dimensions, reciprocal edges, outer boundaries, connected corridors and the five spawns. When the provider's pattern blocks the preferred cell, an equally central open cell is used. Small boards may emit the provider's informational notice about omitting the pattern. See [project status](PROGRESS.md) for test evidence.
+The adapter calls the assigned `mazegenerator.MazeGenerator` constructor with `perfect=False` and validates the north/east/south/west wall masks from its `.maze` property. The first-stage seed is fixed by config, including zero, and later seeds are randomly drawn for each run. Validation covers dimensions, reciprocal edges, outer boundaries, connected corridors and the five spawns. When the provider's pattern blocks the preferred cell, an equally central open cell is used. Small boards may emit the provider's informational notice about omitting the pattern. See [project status](docs/PROGRESS.md) for test evidence.
 
 ## Implementation
 
@@ -73,11 +95,13 @@ The window polls input, advances the engine at 120 Hz using elapsed monotonic ti
 
 ## Packaging
 
-Run `python package.py dist/mazegenerator-2.1.0-py3-none-any.whl` inside a virtual environment on each target platform. The ZIP includes launch scripts, prepared assets, config, offline wheels and play instructions. Use the same `--wheelhouse` input to reproduce the ZIP byte for byte. The output name identifies the platform and Python ABI. On that platform, use matching Python and launch.bat or launch.sh. The packaging script and a clean install still require verification. The private/unlisted upload requires publication authorization and artwork rights confirmation.
+Run `python package.py dist/mazegenerator-2.1.0-py3-none-any.whl` inside a virtual environment on each target platform. The ZIP includes launch scripts, prepared assets, config, offline wheels and play instructions. Use the same `--wheelhouse` input to reproduce the ZIP byte for byte. The output name identifies the platform and Python ABI. On that platform, use matching Python and launch.bat or launch.sh. The ZIP packages the runtime modules under `src/` and prepared resources under `assets/`. The private/unlisted upload requires publication authorization and artwork rights confirmation.
 
 ## Project Management
 
-Start with the [project specification](PROJECT_SPEC.md), [roadmap](ROADMAP.md), and [progress](PROGRESS.md). See the [timeline](docs/timeline.md), [requirements](docs/requirements_checklist.md), [decisions](docs/decisions.md), [risks](docs/risk_analysis.md), [team responsibilities](docs/team.md), and [test plan](docs/test_plan.md).
+Start with the [project specification](docs/PROJECT_SPEC.md), [roadmap](docs/ROADMAP.md), and [progress](docs/PROGRESS.md). See the [timeline](docs/timeline.md), [requirements](docs/requirements_checklist.md), [decisions](docs/decisions.md), [risks](docs/risk_analysis.md), [team responsibilities](docs/team.md), and [test plan](docs/test_plan.md).
+
+See the [repository map and peer evaluation guide](docs/repository_layout.md).
 
 ## Resources
 

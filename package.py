@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parent
-APP_PATHS = ("core", "app", "classic", "adventure")
+APP_PATHS = ("src/core", "src/app", "src/adventure", "assets")
 LAUNCH_SH = """#!/bin/sh
 set -eu
 cd "$(dirname "$0")"
