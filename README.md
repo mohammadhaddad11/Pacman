@@ -51,10 +51,10 @@ Cheat Mode can be toggled using F3 by default. This key can be changed in Settin
 | 6 | Activate Super Gum |
 | 7 | Toggle the stage timer freeze |
 | 8 | Restart the same maze with fresh collectibles and a fresh timer |
-| 9 | Open the level selector. Use Up / Down, Enter to load or Esc to cancel. |
+| 9 | Enter level selection while playing. Press 1–9 or 0 for level 10 as often as needed. Esc exits and restores the normal cheat shortcuts. |
 | 0 | Clear persistent cheat effects |
 
-Classic shows the configured key and all ten shortcuts at the bottom while Cheat Mode is enabled. Gold icons show active effects and briefly highlight one-shot actions. The sword meter below the clock tracks Super Gum time. The Instructions screen lists all shortcuts. Adventure keeps its footer bar. The number row and numeric keypad both work. Restarting or selecting a level carries over score and lives. Switching off Cheat Mode clears all persistent cheat effects, including extra Super Gum time granted through cheats. A run becomes permanently unranked once a cheat is applied, and its score cannot be submitted.
+Classic shows the configured key and all ten shortcuts at the bottom while Cheat Mode is enabled. After five seconds without a digit, the panel slides down to show just the keys and icons. The next digit raises it and acts immediately. Gold icons show active effects and briefly highlight one-shot actions. The sword meter below the clock tracks Super Gum time. The Instructions screen lists all shortcuts. Adventure keeps its footer bar. The number row and numeric keypad both work. Restarting or selecting a level carries over score and lives. Switching off Cheat Mode clears all persistent cheat effects, including extra Super Gum time granted through cheats. A run becomes permanently unranked once a cheat is applied, and its score cannot be submitted.
 
 ## Configuration
 

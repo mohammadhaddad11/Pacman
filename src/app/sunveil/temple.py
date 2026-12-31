@@ -12,7 +12,7 @@ from app.woodland_background import WoodlandBackground
 from core.engine import Snapshot
 from app.wall_runs import S
 from core.maze import Maze
-from app.sunveil.court import ROOT, TURNS, Point, SunveilCourt
+from app.sunveil.court import ROOT, TURNS, Point, SunveilCourt, scene_image
 from app.sunveil.light import draw_water
 from app.sunveil.margins import extend
 from app.sunveil.open_court import distribute
@@ -97,7 +97,6 @@ class TempleCourt(SunveilCourt):
         self.elements = tuple(self.theme['slimes'])
         self.effects = self.theme['ambient']
         self.bounds = (0, 0)
-        self.backgrounds.clear()
         self.backdrop = None
         if name := self.theme.get('background'):
             self.backdrop = WoodlandBackground(UI_ART/name)
@@ -115,17 +114,17 @@ class TempleCourt(SunveilCourt):
         scene = self.theme['scene']
         self.page_file = ROOT/scene['walls']
         self.shade_file = ROOT/scene['contact']
-        self.plate = image(ROOT/scene['background'])
+        self.plate = scene_image(ROOT/scene['background'])
         self.ground.blit(self.plate, (0, 0))
         # Keep the approved basin highlights stationary in the ground cache.
-        reflection = ellipse(186, 161, (42, 148, 239), .093, True)
-        splash = ellipse(99, 53, (54, 177, 229), .115, True)
         if 'water' in self.effects:
             self.flow = image(ROOT/scene['flow']).convert()
-        for x, y in scene['basins']:
-            point = (x, y)
-            centered(self.ground, reflection, point, pygame.BLEND_RGB_ADD)
-            centered(self.ground, splash, point, pygame.BLEND_RGB_ADD)
+        if scene['basins']:
+            reflection = ellipse(186, 161, (42, 148, 239), .093, True)
+            splash = ellipse(99, 53, (54, 177, 229), .115, True)
+            for point in scene['basins']:
+                centered(self.ground, reflection, point, pygame.BLEND_RGB_ADD)
+                centered(self.ground, splash, point, pygame.BLEND_RGB_ADD)
         mounts = scene['torches']
         self.torch_points = [(x-self.x, y-self.y) for x, y in mounts]
 
@@ -134,9 +133,9 @@ class TempleCourt(SunveilCourt):
         super().prepare_exterior(maze)
         if not self.hd or self.level > 2:
             return
-        name = 'jade' if self.level == 1 else 'moon'
-        art = image(UI_ART/f'inlay-{name}.png')
-        inset = pygame.transform.smoothscale(art, (64, 44))
+        if self.level == 2:
+            art = image(UI_ART/'inlay-moon.png')
+            inset = pygame.transform.smoothscale(art, (64, 44))
         pitch = self.size//2
         for profile in range(16):
             top = profile*70
@@ -145,7 +144,8 @@ class TempleCourt(SunveilCourt):
                 self.interior.fill((0, 0, 0, 0), (left, top, pitch, 42))
                 self.interior.blit(self.interior, (left, top),
                                    ((col+1)*pitch, top, pitch, 42))
-                self.interior.blit(inset, (left, top), (0, 2, 64, 42))
+                if self.level == 2:
+                    self.interior.blit(inset, (left, top), (0, 2, 64, 42))
 
     def prepare(self, maze: Maze, bounds: tuple[int, int]) -> None:
         """Cache small soft stamps at the active projection's scale."""
@@ -164,8 +164,9 @@ class TempleCourt(SunveilCourt):
         self.torch_gain = scene.get('torch_gain', 1.) if scene else 1.
         unit = self.sprite_size
         self.shine = 'glints' in self.effects and 'glints' not in self.disabled
-        self.halo = ellipse(round(unit*.83), round(unit*.74),
-                            (255, 151, 48), .16)
+        if 'torch' in self.effects:
+            self.halo = ellipse(round(unit*.83), round(unit*.74),
+                                (255, 151, 48), .16)
         self.dust = ellipse(max(2, round(unit*.024)), max(2, round(unit*.024)),
                             (255, 231, 173), .53)
         rng = Random(731)
@@ -239,7 +240,6 @@ class TempleCourt(SunveilCourt):
     def draw(self, screen: pygame.Surface, view: Snapshot) -> None:
         """Stage the ambient pass after the game clock has advanced."""
         self.select(view.level)
-        self.pending = bool(self.effects)
         scene = self.theme.get('scene')
         if (scene is None or not self.settings.boundary.enabled or
                 tuple(scene['grid']) != (view.maze.width, view.maze.height)):
@@ -269,6 +269,8 @@ class TempleCourt(SunveilCourt):
 
     def atmosphere(self, dest: pygame.Surface) -> None:
         """Drift behind actors on the same pause-aware clock as pickups."""
+        if not self.effects:
+            return
         t = self.clock
         if (self.hd and 'water' in self.effects
                 and 'water' not in self.disabled):
@@ -295,9 +297,6 @@ class TempleCourt(SunveilCourt):
 
     def stamp(self, dest: pygame.Surface, key: str, x: int, y: int) -> None:
         """Shade the ground before hops and sweep a glint over one facet."""
-        if self.pending:
-            self.atmosphere(dest)
-            self.pending = False
         if key == 'glint' and 'glints' in self.effects:
             return
         if ('contacts' in self.effects and key in self.feet and
@@ -329,3 +328,23 @@ class TempleCourt(SunveilCourt):
                  settings.wall_shadows else self.floor)
         self.ground.blit(floor, (self.x, self.y))
         self.prepare_stone(None)
+        if self.level == 1:
+            self.carve_runes()
+
+    def carve_runes(self) -> None:
+        """Give repeated cap tiles distinct marks in screen reading order."""
+        runes = image(UI_ART/'wall-runes.png')
+        pitch = self.size//2
+        offset = 0
+        for _, key, x, y in sorted(self.scenery, key=lambda e: (e[3], e[2])):
+            if not key.startswith('wall_stone_'):
+                continue
+            sx, sy, w, h = self.rects[key][:4]
+            if sx//pitch not in (15, 17, 19):
+                continue
+            stone = self.lit_stone.get((key, x, y))
+            if stone is None:
+                stone = self.interior.subsurface((sx, sy, w, h)).copy()
+                self.lit_stone[key, x, y] = stone
+            stone.blit(runes, (0, 0), (offset, 0, 64, 42))
+            offset = (offset+64) % runes.get_width()

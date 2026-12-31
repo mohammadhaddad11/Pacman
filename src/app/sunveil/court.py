@@ -1,4 +1,5 @@
 """Sunveil, a fixed-camera Classic Level 1 preview with live edge topology."""
+from functools import lru_cache
 from random import Random
 
 import pygame
@@ -11,6 +12,7 @@ from app.wall_runs import N, E, S, W
 from core.maze import Maze
 
 ROOT = ASSETS / "sunveil"
+scene_image = lru_cache(maxsize=4)(image)
 Point = tuple[int, int]
 TURNS = (N | E, E | S, S | W, W | N)
 
@@ -101,7 +103,7 @@ class SunveilCourt(FullHDCourt):
             return
         self.new_stone = True
         self.lamps.extend((self.x+x, self.y+y) for x, y in self.torch_points)
-        self.interior = image(self.page_file)
+        self.interior = scene_image(self.page_file).copy()
         shade = image(self.shade_file)
         self.contact_floor = self.floor.copy()
         self.scenery.clear()

@@ -65,9 +65,11 @@ class Application:
         self.settings_selected = 0
         self.binding_capture = False
         self.binding_message = ""
-        self.level_pick: int | None = None
+        self.level_pick = False
         self.cheat_message = ""
         self.cheat_message_until = 0.0
+        self.panel_activity = 0.0
+        self.panel_from = 0
         self.cheat_flash: int | None = None
         self.fixture = config.maze_source == "fixture"
         pygame.display.init()
@@ -97,7 +99,7 @@ class Application:
     def start(self, adventure: bool) -> None:
         """Build the selected mode and load the assigned maze provider."""
         self.message = self.name = self.cheat_message = ""
-        self.level_pick = None
+        self.level_pick = False
         self.mode = "Adventure" if adventure else "Classic"
         try:
             source: MazeSource
@@ -111,6 +113,8 @@ class Application:
         except (MazeError, OSError, ValueError, pygame.error) as error:
             self.fail(error)
             return
+        self.panel_activity = perf_counter()
+        self.panel_from = 0
         self.page = Page.GAME
 
     def fail(self, error: Exception) -> None:
@@ -156,10 +160,8 @@ class Application:
         protected = (key in (pygame.K_RETURN, pygame.K_ESCAPE, pygame.K_F11)
                      or self.page is Page.SETTINGS
                      or (self.page is Page.GAME and game is not None
-                         and (self.level_pick is not None
-                              or (game.phase in (Phase.PLAY, Phase.PAUSE)
-                                  and (key == self.cheat_key
-                                       or key in SHORTCUTS)))))
+                         and game.phase in (Phase.PLAY, Phase.PAUSE)
+                         and (key == self.cheat_key or key in SHORTCUTS)))
         if self.held.get(key) or (protected and key in self.held):
             return
         self.held[key] = protected
@@ -210,24 +212,19 @@ class Application:
         self.binding_capture = False
         self.binding_message = f"Saved activation key {key_label(key)}."
 
+    def panel_offset(self, now: float) -> int:
+        """Ease down after five idle seconds and back up on a digit."""
+        elapsed = max(0., now-self.panel_activity)
+        rising = elapsed < 5.
+        t = min(1., elapsed/.20 if rising else (elapsed-5.)/.32)
+        fraction = t*t*(3-2*t)
+        return round(self.panel_from*(1-fraction) if rising else 54*fraction)
+
     def cheat_feedback(self, message: str, number: int | None = None) -> None:
         """Keep brief feedback visible independently of simulation time."""
         self.cheat_flash = number
         self.cheat_message = message
-        self.cheat_message_until = perf_counter() + 2.5
-
-    def picker_key(self, game: Engine, key: int) -> None:
-        """Handle the compact selector while simulation is paused."""
-        assert self.level_pick is not None
-        if key in (pygame.K_UP, pygame.K_DOWN):
-            step = -1 if key == pygame.K_UP else 1
-            total = len(game.config.levels)
-            self.level_pick = (self.level_pick + step) % total
-        elif key in (pygame.K_ESCAPE, pygame.K_RETURN):
-            level, self.level_pick = self.level_pick, None
-            game.pause()
-            if key == pygame.K_RETURN and game.select_level(level):
-                self.cheat_feedback(f"Loaded level {level + 1:02}", 9)
+        self.cheat_message_until = perf_counter() + 2.0
 
     def reload_visuals(self) -> None:
         """Keep the valid preview while its JSON file is being edited."""
@@ -251,16 +248,27 @@ class Application:
                 )
                 return
         if key == self.cheat_key and game.phase in (Phase.PLAY, Phase.PAUSE):
-            if self.level_pick is not None:
-                self.picker_key(game, pygame.K_ESCAPE)
+            self.level_pick = False
             game.toggle_cheat_mode()
+            self.panel_activity = perf_counter()
+            self.panel_from = 0
             state = "enabled" if game.cheat_enabled else "disabled"
             self.cheat_feedback(f"Cheat Mode {state}")
             return
-        if self.level_pick is not None:
-            self.picker_key(game, key)
-            return
         if game.phase is Phase.PLAY:
+            if game.cheat_enabled and key in SHORTCUT_NUMBER:
+                now = perf_counter()
+                self.panel_from = self.panel_offset(now)
+                self.panel_activity = now
+            if self.level_pick and key == pygame.K_ESCAPE:
+                self.level_pick = False
+                self.cheat_message_until = 0.0
+                return
+            if self.level_pick and key in SHORTCUT_NUMBER:
+                level = SHORTCUT_NUMBER[key] or 10
+                if game.select_level(level-1):
+                    self.cheat_feedback(f"Loaded level {level:02}", 9)
+                return
             if key in (pygame.K_ESCAPE, pygame.K_p):
                 self.pause_selected = 0
                 game.pause()
@@ -268,8 +276,8 @@ class Application:
                 game.direction(MOVE[key])
             elif game.cheat_enabled:
                 if key in SELECT_LEVEL:
-                    self.level_pick = game.level
-                    game.pause()
+                    self.level_pick = True
+                    self.cheat_message_until = 0.0
                 elif (command := SHORTCUTS.get(key)) is not None:
                     self.cheat_feedback(game.cheat(command),
                                         SHORTCUT_NUMBER[key])
@@ -371,8 +379,8 @@ class Application:
                 f"Current activation key   {key_label(self.cheat_key)}",
                 "1  Invincibility       2  Skip level       3  Freeze enemies",
                 "4  Extra life     5  Double speed     6  Activate Super Gum",
-                "7  Freeze timer     8  Restart level     9  Level selector",
-                "0  Reset active cheat effects",
+                "7  Freeze timer    8  Restart level    0  Reset cheats",
+                "9  Pick levels with 1-9 or 0 for 10 until you press Esc.",
                 "Using a cheat makes the run permanently unranked.",
             )
             ui.box(screen, "How to play", lines)
@@ -405,16 +413,18 @@ class Application:
         view = game.snapshot()
         use_court = self.mode == "Classic"
         message, flash = "", None
-        if self.level_pick is not None:
-            message = (f"Level {self.level_pick+1:02}/{view.total:02}   "
-                       "Up/Down  Select   Enter  Load   Esc  Cancel")
-            flash = 9
-        elif perf_counter() < self.cheat_message_until:
+        now = perf_counter()
+        remaining = self.cheat_message_until - now
+        slide = self.panel_offset(now) if game.cheat_enabled else 0
+        if remaining > 0:
             message, flash = self.cheat_message, self.cheat_flash
+        if self.level_pick:
+            if not use_court:
+                message = "Pick level 1-9     0 = Level 10     Esc exits"
+            flash = 9
         footer = None if game.cheat_enabled else message
         if use_court:
-            ui.court(screen, view, self.moss_court, self.config.power_seconds,
-                     message)
+            ui.court(screen, view, self.moss_court, self.config.power_seconds)
             if self.visual_dev:
                 ui.caption(screen, "UNRANKED PREVIEW",
                            screen.get_width()-170, 48, 14, "gold")
@@ -427,11 +437,15 @@ class Application:
             binding = key_label(self.cheat_key)
             if use_court:
                 toggles[6] = view.power > 0
-                ui.cheat_strip(screen, binding, toggles, flash)
+                ui.cheat_strip(screen, binding, toggles, flash,
+                               self.level_pick, slide)
             else:
                 ui.text.put(screen, "CHEAT MODE ACTIVE", 451, 45, 14, "gold")
                 ui.cheat_bar(screen, False, binding, toggles, flash, message)
-        if game.phase is Phase.PAUSE and self.level_pick is None:
+        if use_court and message:
+            bottom = self.moss_court.floor_bottom(screen, view.maze)
+            ui.toast(screen, message, flash, remaining, bottom, slide)
+        if game.phase is Phase.PAUSE:
             detail = "The stage clock is stopped."
             if use_court:
                 title = self.moss_court.label(view.level)[0]

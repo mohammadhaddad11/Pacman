@@ -70,7 +70,7 @@ class Screens:
         self.hud.put(screen, value, x, y, size, ink)
 
     def court(self, screen: pygame.Surface, view: Snapshot,
-              renderer: Renderer, duration: int, message: str = "") -> None:
+              renderer: Renderer, duration: int) -> None:
         """Keep the required Classic counters over the upper masonry."""
         w = screen.get_width()
         screen.fill(BG)
@@ -98,8 +98,6 @@ class Screens:
         x -= 60+self.hud.width(gems, 21)
         self.caption(screen, gems, x, 8, 21)
         screen.blit(self.icons, (x-30, 9), (24, 0, 24, 24))
-        if message:
-            self.caption(screen, message, pad, 48, 14)
 
     def power_meter(self, screen: pygame.Surface, remaining: float,
                     duration: int) -> None:
@@ -113,19 +111,88 @@ class Screens:
         screen.blit(self.indicators, (x+29+width, 46), (226, 64, 4, 8))
         self.caption(screen, value, x+151, 40, 17)
 
+    def level_prompt(self, screen: pygame.Surface, x: int, y: int) -> None:
+        """Keep the numeric mapping and exit key visible while picking."""
+        if screen.get_height()-y < 68:
+            self.caption(screen, "Levels 1-9", x+36, y+2, 14)
+            self.caption(screen, "0 = 10    Esc exits", x+16, y+19, 14, "gold")
+            return
+        self.caption(screen, "Pick level 1-9", x+19, y+4, 17)
+        screen.blit(self.indicators, (x+17, y+23), (248, 0, 32, 26))
+        self.hud.put(screen, "0", x+28, y+26, 17, "gold")
+        self.caption(screen, "= Level 10", x+57, y+28, 14, "gold")
+        self.caption(screen, "Esc to exit", x+38, y+51, 14, "muted")
+
+    def toast(self, screen: pygame.Surface, message: str, number: int | None,
+              remaining: float, floor_bottom: int, slide: int) -> None:
+        """Fade the latest action as a single unit clear of the maze."""
+        title, status = message, ""
+        ink = "muted" if number == 0 else "mint"
+        if number in (None, 1, 3, 5, 6, 7):
+            title = {None: "Cheat Mode", 1: "Invincibility", 3: "Enemy Freeze",
+                     5: "2x Speed", 6: "Super Gum", 7: "Timer Freeze"}[number]
+            off = message.endswith((" off", " disabled"))
+            status = "Deactivated" if off else "Activated"
+            ink = "muted" if off else "mint"
+
+        w, h = screen.get_size()
+        panel_top = h-92+slide
+        gap = panel_top-floor_bottom
+        height = 36 if gap >= 44 else 24 if gap >= 26 else 20
+        # When the floor reaches the panel, use the empty bottom margin.
+        y = (panel_top-height-min(8, (gap-height)//2)
+             if gap >= 22 else h-height)
+        font = 17 if height == 36 else 14
+        x = 42 if height == 36 else 28
+        end = x+self.hud.width(title, font)
+        width = end+12+(self.hud.width(status, 14)+12 if status else 0)
+        toast = pygame.Surface((width, height), pygame.SRCALPHA)
+        # Reuse the approved translucent panel corners without its divider.
+        half = height//2
+        for dst, src in ((0, 76), (half, 148-half)):
+            toast.blit(self.indicators, (0, dst), (0, src, 18, half))
+            toast.blit(self.indicators, (18, dst),
+                       (920-width+18, src, width-18, half))
+        icon = self.star if number is None else self.indicators.subsurface(
+            (number*24, 24, 24, 24))
+        size = 24 if height == 36 else 16
+        if size != 24:
+            icon = pygame.transform.smoothscale(icon, (size, size))
+        toast.blit(icon, ((x-size)//2, (height-size)//2))
+        self.hud.put(toast, title, x, (height-font)//2-1, font,
+                     "ivory" if status else ink)
+        if status:
+            self.hud.put(toast, status, end+12, half-8, 14, ink)
+        fade = min(1., max(0., remaining/.45))
+        toast.set_alpha(round(255*fade*fade*(3-2*fade)))
+        screen.blit(toast, ((w-width)//2, y))
+
     def cheat_strip(self, screen: pygame.Surface, binding: str,
-                    toggles: dict[int, bool], flash: int | None) -> None:
+                    toggles: dict[int, bool], flash: int | None,
+                    picking: bool, slide: int = 0) -> None:
         """Group shortcuts on one transparent panel above the bottom edge."""
         w, h = screen.get_size()
         names = ("Reset", "Invincible", "Skip", "Freeze", "+Life",
                  "2x Speed", "Power", "Timer", "Restart", "Levels")
-        left, y = (w-920)//2, h-92
-        screen.blit(self.indicators, (left, y), (0, 76, 920, 72))
+        extra = 144 if picking else 0
+        pitch = min(80, (w-extra-140)//10)
+        base = 120+10*pitch
+        left = min((w-920)//2, w-base-extra-10)
+        y = h-92+slide
+        if not picking:
+            screen.blit(self.indicators, (left, y), (0, 76, 920, 72))
+        else:
+            # Extend the same translucent panel and reuse its divider.
+            edge = left+base
+            screen.blit(self.indicators, (left, y), (0, 76, base-16, 72))
+            screen.blit(self.indicators, (edge-16, y), (88, 76, extra, 72))
+            screen.blit(self.indicators, (edge+extra-16, y), (904, 76, 16, 72))
+            self.level_prompt(screen, edge, y)
         title = f"{binding} Cheats"
         self.caption(screen, title, left+52-self.hud.width(title, 14)//2,
-                     y+28, 14, "gold")
-        for index, number in enumerate((*range(1, 10), 0)):
-            x = left+152+index*80
+                     y+28-round(16*slide/54), 14, "gold")
+        for number in range(10):
+            x = left+112+pitch//2+number*pitch
             enabled = toggles.get(number, False)
             active = enabled or (number not in toggles and number == flash)
             self.caption(screen, str(number), x-21, y+13, 17,

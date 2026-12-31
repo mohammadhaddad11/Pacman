@@ -1,6 +1,7 @@
 """Render the approved Moss Court kit on one live Classic maze."""
 from collections import defaultdict
 from dataclasses import replace
+from functools import lru_cache
 import json
 from math import sin
 from time import monotonic
@@ -23,6 +24,8 @@ from app.moss_animation import (
 from core.engine import ActorView, EnemyState, Phase, Snapshot
 from core.maze import Cell, Direction, Maze
 
+# Only immutable sprite pages are shared. Never cache composed boards.
+atlas_image = lru_cache(maxsize=8)(image)
 MIN_COURT = (960, 600)
 HUD_HEIGHT = 68
 FOOTER_HEIGHT = 34
@@ -115,6 +118,14 @@ class MossCourt:
         """Project an unrotated ground coordinate in the board panel."""
         return self.x+round(col*self.size), self.y+round(row*self.height)
 
+    def floor_bottom(self, screen: pygame.Surface, maze: Maze) -> int:
+        """Return the lower maze edge in the presented court coordinates."""
+        w, h = self.bounds
+        available = screen.get_height()-HUD_HEIGHT-FOOTER_HEIGHT
+        scale = min(screen.get_width()/w, available/h)
+        offset = HUD_HEIGHT+(available-round(h*scale))//2
+        return offset+round((self.y+maze.height*self.height)*scale)
+
     def stamp(self, dest: pygame.Surface, key: str, x: int, y: int) -> None:
         """Copy the pre-scaled bitmap about its registered anchor."""
         if (effect := self.contacts.get(key)) is not None:
@@ -122,9 +133,6 @@ class MossCourt:
             return
         if (stone := self.lit_stone.get((key, x, y))) is not None:
             dest.blit(stone, (x-self.rects[key][4], y-self.rects[key][5]))
-            return
-        if key == "corner_marker":
-            centered(dest, self.corner_marker, (x, y))
             return
         slot, sep, frame = key.partition(":")
         if sep:
@@ -161,15 +169,12 @@ class MossCourt:
         self.size, self.height, self.x, self.y = size, row, x, y
         size = self.sprite_pitch or size
         self.sprite_size = size
-        self.actor_atlas = image(UI_ART / f"{self.actor_set}{size}.png")
+        self.actor_atlas = atlas_image(UI_ART / f"{self.actor_set}{size}.png")
         self.actors = actors[str(size)]
         self.bounds = bounds
         self.prepare_variants(maze, actors)
-        self.atlas = image(UI_ART / f"{self.tileset}{size}.png")
+        self.atlas = atlas_image(UI_ART / f"{self.tileset}{size}.png")
         self.rects = tables[str(size)]
-        relic = self.atlas.subsurface(self.rects["relic"][:4])
-        self.corner_marker = pygame.transform.smoothscale(
-            relic, (round(size*.13), round(size*.20)))
         self.ground = pygame.Surface(bounds).convert()
         if self.maze is not maze:
             self.particles = Particles(self.disabled)
@@ -360,7 +365,8 @@ class MossCourt:
                            key=lambda size: abs(size-self.sprite_size*factor))
             size = next((s for s in sizes if fits(tables[str(s)])), self.size)
             if size not in cache:
-                cache[size] = image(UI_ART / f"{self.actor_set}{size}.png")
+                path = UI_ART / f"{self.actor_set}{size}.png"
+                cache[size] = atlas_image(path)
             self.actor_variants.append((cache[size], tables[str(size)]))
 
     @staticmethod
@@ -368,6 +374,9 @@ class MossCourt:
         """Choose direction and stride from interpolated displacement."""
         phase = (actor.row+actor.col) % 1
         return f"{FACING[actor.direction]}{int(.18 < phase < .82)}"
+
+    def atmosphere(self, dest: pygame.Surface) -> None:
+        """Allow themed floor effects before pickup occlusion."""
 
     def draw(self, screen: pygame.Surface, view: Snapshot) -> None:
         """Draw moving characters and remaining pickups from the live level."""
@@ -393,6 +402,7 @@ class MossCourt:
             self.clock = view.time if view.started else elapsed
         t = self.clock
         self.particles.expire(t)
+        self.atmosphere(self.frame)
         entries = []
         for d, key, x, y in self.scenery:
             if key in ("fire", "boundary_torch") and (
@@ -401,18 +411,16 @@ class MossCourt:
             elif key.startswith("leaf") and "plants" not in self.disabled:
                 x += round(.012*self.size*sin(t*1.7+x*.03))
             entries.append((d, key, x, y))
+        # Only nearby pickups need to move below the enemy layer.
+        enemies = [e for e in view.enemies
+                   if e.state is not EnemyState.RESPAWNING]
+        covered: list[tuple[float, str, int, int]] = []
         for row, col in view.gums | view.supers:
+            nearby = any(abs(e.row-row) < 1 and abs(e.col-col) < 1
+                         for e in enemies)
+            pickups = covered if nearby else entries
             x, y = self.point(row+.5, col+.5)
             key = "relic" if (row, col) in view.supers else "gem"
-            # Both actors and power gems must start in the four corners.
-            if (key == "relic" and view.level <= 2 and any(
-                    e.state is not EnemyState.RESPAWNING
-                    and abs(e.row-row) < .45 and abs(e.col-col) < .48
-                    for e in view.enemies)):
-                dx = round(self.size*.32) * (1 if col else -1)
-                entries.append((row+.97, "corner_marker", x+dx,
-                                y+self.height//6))
-                continue
             lift = self.height//12
             pos = row*19+col*31
             if "float" not in self.disabled:
@@ -424,15 +432,31 @@ class MossCourt:
                 if "float" not in self.disabled:
                     lift += round(sin(t*2.7+pos))
             if "gem_shadow" in self.contacts:
-                entries.append((row+.498, "gem_shadow", x, y+1))
+                pickups.append((row+.498, "gem_shadow", x, y+1))
             halo = f"{key}_halo"
             if halo in self.contacts:
-                entries.append((row+.499, halo, x, y-lift-self.height//6))
-            entries.append((row+.5, key, x, y-lift))
+                pickups.append((row+.499, halo, x, y-lift-self.height//6))
+            pickups.append((row+.5, key, x, y-lift))
             if ("glints" not in self.disabled and
                     (t+pos*.617) % 6.7 < .17):
-                entries.append((row+.501, "glint", x+2,
+                pickups.append((row+.501, "glint", x+2,
                                 y-lift-self.size//5))
+        if covered:
+            # Transparent feet and hopping sprites leave the floor exposed.
+            # Clip only the pickup layer at each moving ground contact.
+            patches = []
+            width = self.sprite_size//2
+            height = max(self.height//3, self.rects["relic"][3]//2+4)
+            for enemy in enemies:
+                x, y = self.point(enemy.row+.5, enemy.col+.5)
+                top = height if self.centered_gems else self.height
+                area = pygame.Rect(x-width//2, y-top, width, top+height)
+                area = area.clip(self.frame.get_rect())
+                patches.append((self.frame.subsurface(area).copy(), area))
+            for _, key, x, y in sorted(covered, key=lambda e: e[0]):
+                self.stamp(self.frame, key, x, y)
+            for patch, area in patches:
+                self.frame.blit(patch, area)
         for slot, actor in enumerate((*view.enemies, view.player)):
             if actor.state is EnemyState.RESPAWNING:
                 continue

@@ -115,6 +115,10 @@ def icons() -> Image.Image:
     pen.rounded_rectangle((0, 0, 920*S-1, 72*S-1), 15*S, (12, 16, 22, 201))
     pen.line((104*S, 16*S, 104*S, 56*S), (209, 198, 166, 78), S)
     sheet.paste(panel.resize((920, 72), Image.Resampling.LANCZOS), (0, 76))
+    keycap = Image.new("RGBA", (32*S, 26*S))
+    ImageDraw.Draw(keycap).rounded_rectangle(
+        (0, 0, 32*S-1, 26*S-1), 4*S, "#5c4624", "#e1b75d", S)
+    sheet.paste(keycap.resize((32, 26), Image.Resampling.LANCZOS), (248, 0))
     return sheet
 
 

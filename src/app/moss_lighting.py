@@ -1,4 +1,6 @@
 """Software light and shadow stamps for the elevated Moss Court board."""
+from functools import lru_cache
+
 import pygame
 
 from app.graphics import RGB
@@ -15,13 +17,21 @@ def falloff(distance_squared: float) -> float:
 
 def ellipse(rx: int, ry: int, color: RGB, intensity: float,
             additive: bool = False) -> pygame.Surface:
-    """Build a soft stamp in an RGB light buffer or an RGBA alpha buffer."""
+    """Keep per-frame opacity changes private to each stamp."""
+    return _stamp(rx, ry, color, intensity, additive).copy()
+
+
+@lru_cache(maxsize=96)
+def _stamp(rx: int, ry: int, color: RGB, intensity: float,
+           additive: bool) -> pygame.Surface:
+    """Cache soft stamps by dimensions and light settings across stages."""
     rx, ry = max(1, rx), max(1, ry)
     size = 2*rx+1, 2*ry+1
-    data = bytearray()
+    rows = []
     xs = [(x/rx)**2 for x in range(-rx, rx+1)]
     r, g, b = color
-    for y in range(-ry, ry+1):
+    for y in range(-ry, 1):
+        data = bytearray()
         dy = (y/ry)**2
         for dx in xs:
             weight = intensity*falloff(dx+dy)
@@ -30,11 +40,14 @@ def ellipse(rx: int, ry: int, color: RGB, intensity: float,
                              round(b*weight)))
             else:
                 data.extend((r, g, b, round(255*weight)))
+        rows.append(data)
+    pixels = b"".join(rows + rows[-2::-1])
     if additive:
-        return pygame.image.frombytes(bytes(data), size, "RGB").convert()
-    return pygame.image.frombytes(bytes(data), size, "RGBA").convert_alpha()
+        return pygame.image.frombytes(pixels, size, "RGB").convert()
+    return pygame.image.frombytes(pixels, size, "RGBA").convert_alpha()
 
 
+@lru_cache(maxsize=16)
 def wall_shadow(length: int, unit: int, horizontal: bool,
                 settings: SurfaceLighting) -> pygame.Surface:
     """Generate a directional cast with tighter occlusion at the base."""

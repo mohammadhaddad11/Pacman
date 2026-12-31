@@ -407,3 +407,33 @@ The 920×72 translucent panel sits 20 px above the bottom edge. Its ten borderle
 The shared HUD keeps the approved layout, palette and 920×72 panel. Its digits use the Arial fallback with equal advances at 14, 17, 21 and 27 px. Shortcut numbers now use 17 px. The offline tools rasterize icons at high resolution and filter them to their existing footprints. The panel is drawn only when Cheat Mode is enabled.
 
 15 focused application and cheat tests passed, including pixel restoration after disabling the panel, tabular advances and shortcut alignment at three viewport sizes. Flake8 and standard Mypy passed. The 1920×1080 matched gameplay region between the HUD and panel was pixel-identical. Verified both Classic scene manifests' referenced PNGs. This checkpoint includes the approved shared scene and HUD work above.
+
+### Classic cheat feedback
+
+Transient messages now share one two-second toast with a 450 ms fade. The level picker keeps its existing position. The toast sits above the panel on Moss Court at 960×600, 1360×768 and 1920×1080. When fewer than 22 pixels remain above the panel, the toast uses the spare bottom margin. Nine cheat tests, Flake8 and standard Mypy passed. Activation and deactivation captures are under artifacts/hud/toast-*.png.
+
+### Classic level selector
+
+Key 9 now shows a numbered grid by Levels, ordered left to right with the selection in gold. The original controls and confirmation toast remain. Verified two rows at 1920×1080 and 1360×768, and one row at 960×600. With insufficient clearance above the panel the compact row uses the bottom margin. Two focused tests, Flake8 and standard Mypy passed. Capture in artifacts/hud/level-grid.png.
+
+### Right-side level picker preview
+
+Classic now orders the shortcut row from 0 Reset through 9 Levels. Opening Levels extends the panel to the right with a two-row number grid. Verified at 960×600, 1360×768 and 1920×1080. All 12 cheat tests, Flake8 and standard Mypy passed. No input changes. Capture in artifacts/hud/levels-right.png. Awaiting visual approval.
+
+### Direct level selection
+
+With Cheat Mode enabled, 9 now waits for one fresh digit while play and movement continue. The inline prompt explains that 0 loads level 10. Esc cancels. Outside selection 0 still resets cheat effects. The direct shortcut covers the first ten levels. Longer custom campaigns can still advance beyond ten through progression or Skip. Verified all ten digits, repeat suppression, number row and keypad, cancellation and a live jump to level 10. All 13 cheat tests passed. Captures in artifacts/hud/direct-level.png and loaded-10.png.
+
+### Persistent level selection and loading
+
+Press 9 once, then jump repeatedly with 1–9 or 0 for 10. Esc exits selection without pausing. Disabling Cheat Mode also exits. Verified 9 → 2 → 3 → 6 → Esc → 6 (Super Gum). The renderer reuses bounded caches for atlases, scenery and lighting, retains the fitted woodland background and blends RGB columns in bulk with the original rounding.
+
+At 1920×1080 with SDL dummy, a fixed test RNG and direct input through first draw, first visits to levels 2/3/6 measured 477/2898/2839 ms before and 150/385/211 ms after. Repeat visits measured 68/60/57 ms. Single local sequence, excluding display flip. Ground RGB checksums matched across six transitions. 29 focused tests passed, plus Flake8 and standard Mypy.
+
+### Classic cheat panel idle motion
+
+Five seconds after enabling cheats or the latest numeric press, the panel slides down over 320 ms and leaves 38 px visible. The next number acts immediately and raises it over 200 ms. Movement does not reset the idle timer. Level selection remains active. Verified rendered open, idle, keypad wake and idle selection frames. All 14 cheat tests, Flake8 and standard Mypy passed. Preview remains uncommitted.
+
+### Engraved wall rune preview
+
+Classic 1 uses six amber engravings in reference order on existing HD caps. Classic 2 restores the original framed moon. Matched 1920x1080 gameplay captures in artifacts/hud/{diamonds,carved}-{1,2}.png showed zero differences outside the six Classic 1 sockets and zero differences anywhere in Classic 2. Drawing preserved both snapshots. Seven Classic app tests, Flake8 and standard Mypy passed. Pending visual approval.

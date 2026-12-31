@@ -51,6 +51,44 @@ def inlay(moon: bool) -> Image.Image:
     return tile.resize((256, 176), Image.Resampling.LANCZOS)
 
 
+# Moss Court capstones in reading order.
+SIGNS = (
+    (((16, 21), (26, 11), (37, 22), (37, 30)),
+     ((21, 30), (37, 11), (48, 21)), ((31, 19), (31, 28))),
+    (((21, 9), (43, 9), (20, 33), (43, 33), (21, 9)),),
+    (((23, 33), (23, 9), (45, 9)), ((34, 9), (34, 33))),
+    (((33, 33), (18, 21), (32, 8), (37, 13), (28, 22), (32, 26),
+      (40, 18)), ((37, 13), (46, 21), (36, 32))),
+    (((21, 33), (21, 10), (43, 31), (43, 10), (31, 23)),),
+    (((17, 21), (27, 10), (32, 15), (37, 10), (47, 21), (37, 32),
+      (32, 27), (27, 32), (17, 21)),),
+)
+
+
+def inscriptions() -> Image.Image:
+    """Bake amber cuts with a dark recess and a lit lower lip."""
+    sheet = Image.new("RGBA", (64*len(SIGNS), 42))
+    for col, paths in enumerate(SIGNS):
+        tile = Image.new("RGBA", (64*S, 42*S))
+        for offset, width, color in (
+            (1.1, 5.4, (255, 223, 178, 150)),
+            (0., 4.9, (53, 29, 10, 226)),
+            (-.45, 3.2, (54, 29, 10, 182)),
+            (.66, 2.55, (224, 131, 32, 209)),
+            (.95, 1.35, (255, 210, 111, 240)),
+        ):
+            layer = Image.new("RGBA", tile.size)
+            pen = ImageDraw.Draw(layer)
+            for path in paths:
+                points = [(round((x+offset)*S), round((y+offset)*S))
+                          for x, y in path]
+                pen.line(points, color, round(width*S), joint="curve")
+            tile.alpha_composite(layer)
+        sheet.paste(tile.resize((64, 42), Image.Resampling.LANCZOS),
+                    (col*64, 0))
+    return sheet
+
+
 def score_star() -> Image.Image:
     """Bake a faceted gold star at the existing icon size."""
     unit = ICON_SCALE
@@ -94,3 +132,4 @@ if __name__ == "__main__":
     icons().save(OUT / "court-icons.png")
     for name in ("jade", "moon"):
         inlay(name == "moon").save(OUT / f"inlay-{name}.png")
+    inscriptions().save(OUT / "wall-runes.png")

@@ -1,7 +1,6 @@
 """Place the supplied scenery behind the board using cached pixel buffers."""
 from functools import lru_cache
 from math import ceil
-from operator import add
 from pathlib import Path
 
 import pygame
@@ -9,7 +8,8 @@ import pygame
 from app.graphics import UI_ART
 
 SOURCE = UI_ART / "woodland-background.png"
-BLEND = 16
+SHIFT = 4
+BLEND = 1 << SHIFT
 Axes = tuple[int, int, int]
 
 
@@ -44,19 +44,27 @@ def resample(rgb: bytes, source: tuple[int, int],
     w, h = target
     if source == target:
         return rgb
-    columns = [(first*3, other*3, mix)
-               for first, other, mix in samples(sw, w)]
+    # Each channel gets 16 bits of workspace, so weighted sums (<=4088)
+    # cannot carry between pixels. Blend whole columns in native integer ops.
+    stride = 3*sw
 
     @lru_cache(maxsize=3)
+    def column(x: int) -> int:
+        channels = bytearray(sh*6)
+        for c in range(3):
+            channels[2*c::6] = rgb[x*3+c::stride]
+        return int.from_bytes(channels, "little")
+
+    horizontal = bytearray(sh*w*3)
+    bias = int.from_bytes(bytes((BLEND//2, 0))*(sh*3), "little")
+    for x, (a, b, mix) in enumerate(samples(sw, w)):
+        weighted = column(a)*(BLEND-mix) + column(b)*mix + bias
+        data = (weighted >> SHIFT).to_bytes(sh*6, "little")
+        for c in range(3):
+            horizontal[x*3+c::3*w] = data[2*c::6]
+
     def scanline(row: int) -> bytes:
-        start = row*sw*3
-        data = rgb[start:start+sw*3]
-        if w == sw:
-            return data
-        return bytes(
-            (data[a+c]*(BLEND-f) + data[b+c]*f + BLEND//2)//BLEND
-            for a, b, f in columns for c in range(3)
-        )
+        return bytes(horizontal[row*w*3:(row+1)*w*3])
 
     low = [bytes(v*(BLEND-f)//BLEND for v in range(256))
            for f in range(BLEND+1)]
@@ -69,8 +77,12 @@ def resample(rgb: bytes, source: tuple[int, int],
         elif mix == BLEND:
             rows.append(scanline(other))
         else:
-            rows.append(bytes(map(add, scanline(first).translate(low[mix]),
-                                  scanline(other).translate(high[mix]))))
+            # Complementary rounding keeps every output byte within 0..255.
+            lower = scanline(first).translate(low[mix])
+            upper = scanline(other).translate(high[mix])
+            a_row = int.from_bytes(lower, "little")
+            b_row = int.from_bytes(upper, "little")
+            rows.append((a_row+b_row).to_bytes(3*w, "little"))
     return b"".join(rows)
 
 

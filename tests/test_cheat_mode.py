@@ -78,16 +78,18 @@ def test_controls_gate_repeat_restore_and_score(app: Application) -> None:
     assert game.time == 0 and not game.started
 
     press(app, pygame.K_9)
-    assert app.level_pick == 1 and game.phase is Phase.PAUSE
+    assert app.level_pick and game.phase is Phase.PLAY
     press(app, pygame.K_DOWN)
-    assert app.level_pick == 2
+    assert app.level_pick and game.desired is Direction.DOWN
+    game.update()
+    assert game.time > 0
     press(app, pygame.K_ESCAPE)
-    assert app.level_pick is None and game.phase is Phase.PLAY
+    assert not app.level_pick and game.phase is Phase.PLAY
     assert game.level == 1
     press(app, pygame.K_9)
-    press(app, pygame.K_DOWN)
-    press(app, pygame.K_RETURN)
+    press(app, pygame.K_3)
     assert game.level == 2 and game.phase is Phase.PLAY
+    press(app, pygame.K_ESCAPE)
 
     press(app, pygame.K_6)
     press(app, pygame.K_0)
@@ -167,7 +169,7 @@ def test_settings_conflicts_persistence_and_restore(app: Application) -> None:
     assert game.cheat_enabled
     press(fresh, pygame.K_9)
     press(fresh, pygame.K_F4)
-    assert not game.cheat_enabled and fresh.level_pick is None
+    assert not game.cheat_enabled and not fresh.level_pick
     assert game.phase is Phase.PLAY and not game.assisted
     fresh.page = Page.MENU
     fresh.selected = OPTIONS.index("Settings")
@@ -213,12 +215,12 @@ def test_cheat_indicator_stays_outside_maze(
     assert board.ground is ground
     assert draws["F12 Cheats"][2] == "gold"
     assert "Extra life added" in draws and "LV 01" in draws
-    assert draws["Extra life added"][1]+16 <= HUD_HEIGHT
+    assert draws["Extra life added"][2] == "mint"
     assert draws["Invincible"][2] == draws["+Life"][2] == "gold"
     labels = [v for v, (_, y, _) in draws.items() if y == size[1]-54]
     keys = [v for v, (_, y, _) in draws.items() if y == size[1]-79]
     keys.sort(key=lambda key: draws[key][0])
-    assert keys == list("1234567890") and len(labels) == 10
+    assert keys == list("0123456789") and len(labels) == 10
     positions = [draws[key][0] for key in keys]
     assert len({b-a for a, b in zip(positions, positions[1:])}) == 1
     for number, x in zip(keys, positions):
@@ -239,6 +241,120 @@ def test_cheat_indicator_stays_outside_maze(
     draws.clear()
     app.draw_game(surface)
     assert "F12 Cheats" not in draws and "8.0s" not in draws
+
+
+@pytest.mark.parametrize("width", [960, 1360, 1920])
+def test_level_prompt(app: Application, monkeypatch: pytest.MonkeyPatch,
+                      width: int) -> None:
+    """Explain the special zero mapping to the right of Levels."""
+    screen = pygame.Surface((width, 600))
+    draws: dict[str, tuple[int, int, str]] = {}
+
+    def record(dest: pygame.Surface, value: str, x: int, y: int,
+               size: int, ink: str = "ivory") -> None:
+        """Record shortcut and prompt captions."""
+        draws[value] = x, y, ink
+
+    monkeypatch.setattr(app.screens.hud, "put", record)
+    app.screens.cheat_strip(screen, "F3", {}, 9, True)
+    assert draws["Reset"][0] < draws["Invincible"][0] < draws["Levels"][0]
+    assert draws["Levels"][0]+50 < draws["Pick level 1-9"][0]
+    assert draws["= Level 10"][0]+70 < width
+
+
+def test_direct_level_keys(app: Application) -> None:
+    """Use both digit rows without repeating 9 or running another cheat."""
+    game = start(app)
+    press(app, pygame.K_F3)
+    press(app, pygame.K_1)
+    press(app, pygame.K_9, repeats=6)
+    assert game.level == 0 and app.level_pick
+    for digit in (2, 3, 6, 1, 4, 5, 7, 8, 9, 0):
+        assert app.level_pick and game.phase is Phase.PLAY
+        name = f"K_KP{digit}" if digit % 2 == 0 else f"K_{digit}"
+        key = getattr(pygame, name)
+        press(app, key)
+        assert game.level == (digit or 10)-1 and app.level_pick
+        assert game.safe and not game.fast and not game.freeze
+        assert not game.powered and game.frozen_remaining is None
+        assert game.lives == 3 and game.assisted
+    press(app, pygame.K_KP9)
+    press(app, pygame.K_0)
+    assert game.level == 9 and game.safe
+    press(app, pygame.K_ESCAPE)
+    assert not app.level_pick and game.phase is Phase.PLAY
+    press(app, pygame.K_0)
+    assert not game.safe
+
+
+def test_panel_idle_and_wake(app: Application,
+                             monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only a fresh digit raises the panel and triggers one action."""
+    game = start(app)
+    now = 10.0
+    monkeypatch.setattr("app.application.perf_counter", lambda: now)
+    press(app, app.cheat_key)
+    now += 4.9
+    press(app, pygame.K_RIGHT)
+    assert app.panel_offset(now) == 0
+    now += .25
+    midway = app.panel_offset(now)
+    assert 0 < midway < 54
+    press(app, pygame.K_1)
+    assert game.safe and app.panel_offset(now) == midway
+    now += .25
+    assert app.panel_offset(now) == 0
+    now += 5.2
+    assert app.panel_offset(now) == 54
+    lives = game.lives
+    press(app, pygame.K_KP4, repeats=5)
+    assert game.lives == lives+1
+    assert 0 < app.panel_offset(now+.1) < 54
+    assert app.panel_offset(now+.21) == 0
+    press(app, pygame.K_9)
+    now += 6
+    assert app.level_pick and app.panel_offset(now) == 54
+    press(app, pygame.K_2)
+    assert app.level_pick and game.level == 1
+    now += 6
+    press(app, app.cheat_key)
+    press(app, app.cheat_key)
+    assert not app.level_pick and app.panel_offset(now) == 0
+
+
+def test_toast_lifetime(app: Application, monkeypatch: pytest.MonkeyPatch,
+                        ) -> None:
+    """Replace the last notice and fade without touching the HUD or maze."""
+    game = start(app)
+    surface = pygame.Surface((1920, 1080))
+    now = 10.0
+    monkeypatch.setattr("app.application.perf_counter", lambda: now)
+    press(app, pygame.K_RIGHT)
+    game.update()
+    press(app, app.cheat_key)
+    press(app, pygame.K_5)
+    assert app.cheat_message == "Double speed on"
+    now += 1
+    press(app, pygame.K_5)
+    assert app.cheat_message == "Double speed off"
+    assert app.cheat_message_until == 13.0
+    app.draw_game(surface)
+    active = surface.copy()
+    now = 12.8
+    app.draw_game(surface)
+    fading = surface.copy()
+    now = 13.0
+    app.draw_game(surface)
+    diff = pygame.Surface(surface.get_size())
+    diff.blit(active, (0, 0))
+    diff.blit(surface, (0, 0), special_flags=pygame.BLEND_RGB_SUB)
+    diff.set_colorkey((0, 0, 0))
+    rect = diff.get_bounding_rect()
+    assert rect.width > 0 and rect.bottom <= 1080-92
+    assert rect.top >= app.moss_court.floor_bottom(surface, game.maze)
+    frames = [pygame.image.tobytes(frame.subsurface(rect), "RGB")
+              for frame in (active, fading, surface)]
+    assert len(set(frames)) == 3
 
 
 def test_hidden_panel_restores_scene(app: Application) -> None:
