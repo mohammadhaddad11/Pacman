@@ -67,3 +67,17 @@ TempleCourt polish uses small cached RGBA stamps and the existing glint atlas re
 The shared Classic renderer presents painted scenes in a fixed art coordinate space. Canvas preparation and depth ordering use the existing image operations. At a different viewport size, one aspect-preserving software resample is equivalent to filtering source pixels into an MLX image buffer before presentation. The HUD is drawn at the native window size. Modular themes continue to use native baked sprite sizes.
 
 Classic Levels 1 and 2 use registered stone region copies, software resampling, RGB multiplication and RGBA blits to extend the display margins and overlay the HUD. These reuse the image-buffer equivalents above. The inlay and icon bake runs offline. No new runtime graphics API is required.
+
+Whisperwood reuses clipped image copies and software scaling for scenery extending under the HUD. Forest engravings change source rectangles in the wall atlas. Both use the existing MiniLibX image-buffer equivalents.
+
+Classic 5 and 6 use the same software image copies as Whisperwood. Wall rise changes integer placement and clipping intersects two rectangles before the existing source copy. Both use ordinary coordinate arithmetic on MiniLibX image buffers. Atlas tinting and antialiased stamps are offline work.
+
+Classic 7 and 8 reuse the audited software copies and resampling. Paired wave engravings only change source offsets for two existing image copies. No additional runtime graphics operations are required.
+
+Classic 9 and 10 select existing wall image rectangles by position and connectivity. This adds no new runtime graphics operations. The extra headroom over the throne and supersampled ornament artwork are baked offline.
+
+Classic reliefs use Surface.premul_alpha and BLEND_PREMULTIPLIED for software filtering and source-over copies. The MiniLibX image-buffer equivalents multiply color by coverage before filtering and add the destination weighted by remaining coverage. BLEND_RGBA_MULT and BLEND_RGBA_ADD use bounded channel arithmetic. The offscreen tile buffer, clipped copies and smoothscale reuse the existing pixel-buffer equivalents. No new window or GPU primitives are required. Campus backend execution remains unverified.
+
+Enemy preview uses existing cached sprite scaling, alpha blits and rectangular pixel fills for optional sight samples. The corresponding software operations use an MLX image buffer and final image presentation. No new backend validation was performed.
+
+The Classic Vision overlay uses a temporary 2x RGBA polygon buffer and smoothscale for edge coverage. On MLX this requires software polygon rasterization and averaging via mlx_get_data_addr followed by the existing image blit. No native MLX polygon API is assumed. Campus backend verification remains pending.

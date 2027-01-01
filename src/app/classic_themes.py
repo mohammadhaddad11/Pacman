@@ -18,6 +18,17 @@ class SceneStyle(TypedDict, total=False):
     actor_scales: list[float]
     torch_gain: float
     gem_height: int
+    overscan_top: int
+    wall_rise: int
+    wall_clip: Rect
+
+
+class Ornaments(TypedDict):
+    """Name the unprojected masters and the end of the wall top plane."""
+
+    crest: str
+    engravings: list[str]
+    face_height: int
 
 
 class Scene(SceneStyle):
@@ -48,6 +59,7 @@ class Theme(TypedDict, total=False):
     ambient: list[str]
     background: str
     scene: Scene
+    ornaments: Ornaments
 
 
 @lru_cache(maxsize=1)

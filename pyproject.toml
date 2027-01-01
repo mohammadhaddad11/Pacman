@@ -17,7 +17,7 @@ packages = ["core", "app", "app.sunveil", "adventure", "assets"]
 package-dir = {"" = "src", assets = "assets"}
 
 [tool.setuptools.package-data]
-assets = ["game/*.png", "game/*.json", "game/dungeon/*", "game/reference/elevated/*", "sunveil/*.png"]
+assets = ["game/*.png", "game/*.json", "game/dungeon/*", "game/reference/elevated/*", "sunveil/*.png", "sunveil/ornaments/*.png"]
 
 [tool.mypy]
 mypy_path = "src"

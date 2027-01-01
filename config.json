@@ -1,5 +1,6 @@
 # The first maze uses the fixed seed. Later levels receive random seeds.
 {
+  "enemy_fov": 120, "enemy_range": 3,
   "levels": [
     {"width": 11, "height": 7}, {"width": 11, "height": 7},
     {"width": 13, "height": 8}, {"width": 13, "height": 8},

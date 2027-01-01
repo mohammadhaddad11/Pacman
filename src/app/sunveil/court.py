@@ -72,17 +72,17 @@ def palette(nodes: dict[Point, int]) -> dict[Point, int]:
 
 
 def placement(x: int, y: int, mask: int, field: pygame.Rect,
-              half_row: int = 37, pitch: int = 62
+              half_row: int = 37, pitch: int = 62, rise: int = 31
               ) -> tuple[pygame.Rect, int]:
     """Meet the exterior on a full top plane with no legacy edge fragments."""
     cx = field.left+x*pitch
     cy = field.top+y*half_row
-    rect = pygame.Rect(cx-pitch//2, cy-31, pitch,
+    rect = pygame.Rect(cx-pitch//2, cy-rise, pitch,
                        half_row if mask & S else 70)
     profile = mask
     if y == 1:
         rect.y = field.top
-        rect.h = 2*half_row-31
+        rect.h = 2*half_row-rise
         profile = 16
     elif cy == field.bottom:
         profile = 17
@@ -95,6 +95,8 @@ class SunveilCourt(FullHDCourt):
     page_file = ROOT/"page.png"
     shade_file = ROOT/"shade.png"
     choose = staticmethod(palette)
+    wall_rise = 31
+    wall_clip: pygame.Rect | None = None
 
     def prepare_exterior(self, maze: Maze) -> None:
         """Cache all junctions and contacts before the first frame."""
@@ -109,6 +111,8 @@ class SunveilCourt(FullHDCourt):
         self.scenery.clear()
         field = pygame.Rect(self.x, self.y, self.size*maze.width,
                             self.height*maze.height)
+        # Whole half-cell steps can extend slightly under the painted border.
+        visible = self.wall_clip or field
         nodes = connections(maze)
         stones = self.choose(nodes)
         for (x, y), mask in sorted(nodes.items()):
@@ -116,8 +120,9 @@ class SunveilCourt(FullHDCourt):
             if y == 0:
                 continue
             pitch = self.size//2
-            rect, profile = placement(x, y, mask, field, self.height//2, pitch)
-            clip = rect.clip(field)
+            rect, profile = placement(x, y, mask, field, self.height//2,
+                                      pitch, self.wall_rise)
+            clip = rect.clip(visible)
             if not clip:
                 continue
             key = f'wall_stone_{x}_{y}'

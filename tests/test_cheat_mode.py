@@ -220,8 +220,9 @@ def test_cheat_indicator_stays_outside_maze(
     labels = [v for v, (_, y, _) in draws.items() if y == size[1]-54]
     keys = [v for v, (_, y, _) in draws.items() if y == size[1]-79]
     keys.sort(key=lambda key: draws[key][0])
-    assert keys == list("0123456789") and len(labels) == 10
-    positions = [draws[key][0] for key in keys]
+    assert keys == [*"0123456789", "TAB"]
+    assert len(labels) == 11 and "Vision" in labels
+    positions = [draws[k][0]+(5 if k == "TAB" else 0) for k in keys]
     assert len({b-a for a, b in zip(positions, positions[1:])}) == 1
     for number, x in zip(keys, positions):
         color = surface.get_at((x+21, size[1]-32))[:3]
@@ -411,3 +412,22 @@ def test_fullscreen_default_and_window_toggle(
     assert fresh.fullscreen and game.level == 1
     assert fresh.screen.get_size() == desktop
     assert fresh.fixed_canvas.get_size() == (WIDTH, HEIGHT)
+
+
+def test_vision_toggle(app: Application) -> None:
+    """Vision needs cheat access, ignores repeats and clears on exit."""
+    game = start(app)
+    court = app.moss_court
+    press(app, pygame.K_TAB)
+    assert court.sight_config is None and not game.assisted
+    press(app, pygame.K_F3)
+    press(app, pygame.K_TAB)
+    assert court.sight_config == game.config and game.assisted
+    assert app.cheat_message == "Vision on"
+    app.draw()
+    press(app, pygame.K_TAB)
+    assert court.sight_config is None and app.cheat_message == "Vision off"
+    press(app, pygame.K_TAB)
+    press(app, pygame.K_F3)
+    assert court.sight_config is None and not game.cheat_enabled
+    assert game.assisted

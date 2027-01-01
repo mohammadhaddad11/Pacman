@@ -22,6 +22,11 @@
       "levels": [
         {
           "name": "Moss Court",
+          "ornaments": {
+            "crest": "1-main",
+            "engravings": ["1-cut"],
+            "face_height": 40
+          },
           "ambient": [
             "torch",
             "dust",
@@ -132,6 +137,11 @@
         },
         {
           "name": "Moonlit Sanctum",
+          "ornaments": {
+            "crest": "2-main",
+            "engravings": ["2-cut"],
+            "face_height": 40
+          },
           "ambient": [
             "contacts",
             "glints"
@@ -177,29 +187,256 @@
     {
       "id": "world-2",
       "levels": [
-        {},
-        {}
+        {
+          "name": "Whisperwood",
+          "ornaments": {
+            "crest": "3-main",
+            "engravings": ["3-cut"],
+            "face_height": 37
+          },
+          "ambient": ["contacts", "glints", "dust"],
+          "scene": {
+            "grid": [13, 8],
+            "bounds": [1824, 929],
+            "fit": [110, 74, 197, 190],
+            "background": "whisperwood.png",
+            "overscan_top": 65,
+            "walls": "whisperwood-stone.png",
+            "contact": "quiet-contact.png",
+            "flow": "",
+            "basins": [],
+            "torches": [],
+            "water": [],
+            "rates": [],
+            "actor_scales": [1, 0.84, 1, 0.84, 0.9],
+            "gem_height": 30,
+            "sprite_pitch": 124,
+            "player_scale": 0.64,
+            "enemy_scale": 0.7
+          }
+        },
+        {
+          "name": "Duskwood Hollow",
+          "ornaments": {
+            "crest": "4-main",
+            "engravings": ["4-cut"],
+            "face_height": 37
+          },
+          "ambient": ["contacts", "glints", "dust"],
+          "scene": {
+            "grid": [13, 8],
+            "bounds": [1824, 929],
+            "fit": [110, 74, 197, 190],
+            "background": "duskwood.png",
+            "overscan_top": 65,
+            "walls": "whisperwood-stone.png",
+            "contact": "quiet-contact.png",
+            "flow": "",
+            "basins": [],
+            "torches": [],
+            "water": [],
+            "rates": [],
+            "actor_scales": [1, 0.84, 1, 0.84, 0.9],
+            "gem_height": 30,
+            "sprite_pitch": 124,
+            "player_scale": 0.64,
+            "enemy_scale": 0.7
+          }
+        }
       ]
     },
     {
       "id": "world-3",
       "levels": [
-        {},
-        {}
+        {
+          "name": "Crystalfall Cavern",
+          "ornaments": {
+            "crest": "5-main",
+            "engravings": ["5-cut"],
+            "face_height": 32
+          },
+          "ambient": ["contacts", "glints", "dust"],
+          "scene": {
+            "grid": [13, 8],
+            "bounds": [1824, 929],
+            "fit": [110, 74, 197, 190],
+            "background": "crystalfall.png",
+            "overscan_top": 65,
+            "walls": "crystalfall-stone.png",
+            "wall_rise": 24,
+            "contact": "quiet-contact.png",
+            "flow": "",
+            "basins": [],
+            "torches": [],
+            "water": [],
+            "rates": [],
+            "actor_scales": [1, 0.84, 1, 0.84, 0.9],
+            "gem_height": 30,
+            "sprite_pitch": 124,
+            "player_scale": 0.64,
+            "enemy_scale": 0.7
+          }
+        },
+        {
+          "name": "Emberdeep Mine",
+          "ornaments": {
+            "crest": "6-main",
+            "engravings": ["6-cut"],
+            "face_height": 28
+          },
+          "ambient": ["contacts", "glints", "dust"],
+          "scene": {
+            "grid": [15, 9],
+            "bounds": [1824, 929],
+            "fit": [96, 66, 192, 189],
+            "background": "emberdeep.png",
+            "overscan_top": 65,
+            "walls": "emberdeep-stone.png",
+            "wall_rise": 21,
+            "wall_clip": [197, 190, 1430, 592],
+            "contact": "quiet-contact.png",
+            "flow": "",
+            "basins": [],
+            "torches": [],
+            "water": [],
+            "rates": [],
+            "actor_scales": [1, 0.84, 1, 0.84, 0.9],
+            "gem_height": 27,
+            "sprite_pitch": 112,
+            "player_scale": 0.64,
+            "enemy_scale": 0.7
+          }
+        }
       ]
     },
     {
       "id": "world-4",
       "levels": [
-        {},
-        {}
+        {
+          "name": "Sunspire Temple",
+          "ornaments": {
+            "crest": "7-main",
+            "engravings": ["7-cut"],
+            "face_height": 28
+          },
+          "ambient": ["contacts", "glints", "dust"],
+          "scene": {
+            "grid": [15, 9],
+            "bounds": [1824, 929],
+            "fit": [96, 66, 192, 189],
+            "background": "sunspire.png",
+            "overscan_top": 65,
+            "walls": "sunspire-stone.png",
+            "wall_rise": 21,
+            "wall_clip": [197, 190, 1430, 592],
+            "contact": "quiet-contact.png",
+            "flow": "",
+            "basins": [],
+            "torches": [],
+            "water": [],
+            "rates": [],
+            "actor_scales": [1, 0.84, 1, 0.84, 0.9],
+            "gem_height": 27,
+            "sprite_pitch": 112,
+            "player_scale": 0.64,
+            "enemy_scale": 0.7
+          }
+        },
+        {
+          "name": "Falcon Dunes",
+          "ornaments": {
+            "crest": "8-main",
+            "engravings": ["8-cut"],
+            "face_height": 28
+          },
+          "ambient": ["contacts", "glints", "dust"],
+          "scene": {
+            "grid": [15, 9],
+            "bounds": [1824, 929],
+            "fit": [96, 66, 192, 189],
+            "background": "falcon.png",
+            "overscan_top": 65,
+            "walls": "falcon-stone.png",
+            "wall_rise": 21,
+            "wall_clip": [197, 190, 1430, 592],
+            "contact": "quiet-contact.png",
+            "flow": "",
+            "basins": [],
+            "torches": [],
+            "water": [],
+            "rates": [],
+            "actor_scales": [1, 0.84, 1, 0.84, 0.9],
+            "gem_height": 27,
+            "sprite_pitch": 112,
+            "player_scale": 0.64,
+            "enemy_scale": 0.7
+          }
+        }
       ]
     },
     {
       "id": "world-5",
       "levels": [
-        {},
-        {}
+        {
+          "name": "Ravenhold Keep",
+          "ornaments": {
+            "crest": "9-main",
+            "engravings": ["9-cut"],
+            "face_height": 25
+          },
+          "ambient": ["contacts", "glints", "dust"],
+          "scene": {
+            "grid": [17, 10],
+            "bounds": [1824, 929],
+            "fit": [84, 60, 198, 186],
+            "background": "ravenhold.png",
+            "overscan_top": 65,
+            "walls": "ravenhold-stone.png",
+            "wall_rise": 19,
+            "wall_clip": [197, 190, 1430, 592],
+            "contact": "quiet-contact.png",
+            "flow": "",
+            "basins": [],
+            "torches": [],
+            "water": [],
+            "rates": [],
+            "actor_scales": [1, 0.84, 1, 0.84, 0.9],
+            "gem_height": 24,
+            "sprite_pitch": 96,
+            "player_scale": 0.64,
+            "enemy_scale": 0.7
+          }
+        },
+        {
+          "name": "Crownfall Throne",
+          "ornaments": {
+            "crest": "10-main",
+            "engravings": ["10-chain", "10-sword"],
+            "face_height": 25
+          },
+          "ambient": ["contacts", "glints", "dust"],
+          "scene": {
+            "grid": [17, 10],
+            "bounds": [1824, 929],
+            "fit": [84, 60, 198, 186],
+            "background": "crownfall.png",
+            "overscan_top": 65,
+            "walls": "crownfall-stone.png",
+            "wall_rise": 19,
+            "wall_clip": [197, 190, 1430, 592],
+            "contact": "quiet-contact.png",
+            "flow": "",
+            "basins": [],
+            "torches": [],
+            "water": [],
+            "rates": [],
+            "actor_scales": [1, 0.84, 1, 0.84, 0.9],
+            "gem_height": 24,
+            "sprite_pitch": 96,
+            "player_scale": 0.64,
+            "enemy_scale": 0.7
+          }
+        }
       ]
     }
   ]

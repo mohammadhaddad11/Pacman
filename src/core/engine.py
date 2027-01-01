@@ -6,6 +6,13 @@ from random import Random
 from typing import Protocol
 
 from core.config import Config
+from core.difficulty import DEFAULT, DIFFICULTY
+from core.personalities import (
+    ROSTERS, STANDARD, Profile, Sight, Strategy, cone,
+    forecast,
+)
+from core.navigation import frontier, patrol_exits
+from core.sight import tile, visible
 from core.maze import Cell, Direction, Maze
 from core.maze_adapter import MazeSource
 
@@ -26,6 +33,8 @@ class Phase(Enum):
 class EnemyState(Enum):
     """Enemy states exposed to the renderer."""
 
+    WANDER = "wander"
+    SEARCH = "search"
     CHASE = "chase"
     WARNING = "warning"
     ATTACK = "attack"
@@ -136,6 +145,25 @@ class Enemy:
     warning_until: float = 0
     attack_until: float = 0
     charge_index: int = 0
+    mode: EnemyState = EnemyState.WANDER
+    seen: Cell | None = None
+    expires: float = 0
+    previous: Cell | None = None
+    profile: Profile = STANDARD
+    sight: Sight | None = None
+    goal: Cell | None = None
+    noticed: float | None = None
+    burst_until: float = 0
+    burst_ready: float = 0
+    trail: list[Cell] = field(default_factory=list)
+    sweeping: bool = False
+
+    def forget(self) -> None:
+        """Drop the observation and any unfinished reaction or pursuit."""
+        self.noticed = self.seen = self.goal = None
+        self.sweeping = False
+        self.burst_until = 0
+        self.mode = EnemyState.WANDER
 
     def __post_init__(self) -> None:
         """Begin at the assigned corner."""
@@ -150,6 +178,7 @@ class ActorView:
     col: float
     direction: Direction
     state: EnemyState = EnemyState.CHASE
+    sight: Sight | None = None
 
 
 @dataclass(frozen=True)
@@ -201,6 +230,7 @@ class Engine:
             seed = (self.config.seed if not self.level
                     else self.rng.randrange(1, 2**63))
             self.maze = self.source.make(level, seed)
+        self.patrol = Random(self.config.seed+self.level)
         excluded = {*self.maze.corners, self.maze.center}
         self.gums = set(self.maze.cells - excluded)
         self.supers = set(self.maze.corners)
@@ -213,13 +243,19 @@ class Engine:
         self.started = False
         self.distance_origin: Cell | None = None
         self.distances: dict[Cell, int] = {}
+        self.routes: dict[Cell, dict[Cell, int]] = {}
         self.reset_actors()
 
     def reset_actors(self) -> None:
         """Return actors to spawn and grant a short safe recovery period."""
         self.player = Motion(self.maze.center)
+        roster = ROSTERS.get(self.level+1) if not self.encounters else None
+        self.difficulty = DIFFICULTY[self.level+1] if roster else DEFAULT
         self.enemies = [Enemy(corner) for corner in self.maze.corners]
         for slot, enemy in enumerate(self.enemies):
+            if roster:
+                enemy.profile = roster[slot]
+                enemy.sight = cone(self.config, self.difficulty, enemy.profile)
             enemy.ready_at = self.time + 4 + slot * 1.2
         self.desired: Direction | None = None
         self.travel: Direction | None = None
@@ -250,6 +286,7 @@ class Engine:
         self.marked = ()
         for enemy in self.enemies:
             enemy.pending = None
+            enemy.forget()
             enemy.ready_at = self.power_until + 2
 
     def toggle_cheat_mode(self) -> None:
@@ -359,7 +396,7 @@ class Engine:
         if not self.gums:
             self.next_level()
             return
-        if self.player.cell != self.distance_origin:
+        if self.powered and self.player.cell != self.distance_origin:
             self.distance_origin = self.player.cell
             self.distances = self.maze.distances(self.player.cell)
 
@@ -404,12 +441,20 @@ class Engine:
                 return None
             enemy.respawn_at = 0
             enemy.body = Motion(enemy.home)
+            enemy.forget()
+            enemy.previous = None
+            enemy.trail.clear()
+            enemy.burst_ready = 0
             enemy.ready_at = self.time + 3
         if self.freeze:
+            enemy.noticed = None
+            if self.time >= enemy.expires:
+                enemy.forget()
             return None
         body = enemy.body
         if enemy.pending is not None:
             return self.attack_tick(enemy, dt)
+        self.detect(enemy)
         if body.target is None:
             if policy and not self.powered and self.time >= enemy.ready_at:
                 plan = policy.attack(slot, self.maze, body.cell,
@@ -420,14 +465,121 @@ class Engine:
                     enemy.attack_until = enemy.warning_until + plan.duration
                     enemy.charge_index = 0
                     return Mark(plan.cells, plan.mark, False)
-            neighbors = self.maze.neighbors(body.cell)
-            key = self.distances.__getitem__
-            choose = max if self.powered else min
-            target = choose(neighbors, key=key)
+            target = self.enemy_step(enemy)
+            if target != body.cell:
+                if enemy.profile != STANDARD:
+                    enemy.trail.append(body.cell)
+                    del enemy.trail[:-24]
+                enemy.previous = body.cell
             body.begin(target)
-        seconds = ENEMY_STEPS[slot] * (1.25 if self.powered else 1)
-        body.advance(dt / seconds)
+        body.advance(dt*self.pace(enemy)/ENEMY_STEPS[slot])
         return None
+
+    def pace(self, enemy: Enemy) -> float:
+        """Keep frightened speed independent of pursuit bonuses."""
+        if self.powered:
+            return .8
+        speed = self.difficulty.pace*enemy.profile.pace
+        if enemy.mode == EnemyState.CHASE:
+            speed *= 1.10
+            if self.time < enemy.burst_until:
+                speed *= enemy.profile.burst_factor
+        return speed
+
+    def detect(self, enemy: Enemy) -> None:
+        """Acquire after continuous sight and retain only observations."""
+        if self.powered:
+            enemy.forget()
+            enemy.mode = EnemyState.FRIGHTENED
+            return
+        body = enemy.body
+        if enemy.seen is not None and self.time >= enemy.expires:
+            enemy.forget()
+        if not visible(self.maze, body.position, body.facing,
+                       self.player.position, enemy.sight or self.config):
+            enemy.noticed = None
+            enemy.mode = (EnemyState.SEARCH if enemy.seen is not None
+                          else EnemyState.WANDER)
+            return
+        if enemy.noticed is None:
+            enemy.noticed = self.time
+        delay = self.difficulty.reaction*enemy.profile.reaction
+        if enemy.seen is None and self.time-enemy.noticed+1e-9 < delay:
+            enemy.mode = EnemyState.WANDER
+            return
+        enemy.seen = tile(self.player.position)
+        heading = self.player.facing if self.player.target else None
+        enemy.goal = forecast(self.maze, body.cell, enemy.seen, heading,
+                              enemy.profile.strategy, self.difficulty.horizon)
+        enemy.expires = self.time+self.difficulty.memory*enemy.profile.memory
+        enemy.mode = EnemyState.CHASE
+        enemy.sweeping = False
+        if (enemy.profile.strategy == Strategy.BURST and
+                self.time >= enemy.burst_ready):
+            enemy.burst_until = self.time+enemy.profile.burst_duration
+            enemy.burst_ready = self.time+enemy.profile.burst_interval
+
+    def routes_to(self, goal: Cell) -> dict[Cell, int]:
+        """Reuse distance maps for both direct pursuit and local search."""
+        if goal not in self.routes:
+            if len(self.routes) >= 16:
+                self.routes.clear()
+            self.routes[goal] = self.maze.distances(goal)
+        return self.routes[goal]
+
+    def enemy_step(self, enemy: Enemy) -> Cell:
+        """Route on legal edges, preferring forward travel on equal paths."""
+        cell = enemy.body.cell
+        options = self.maze.neighbors(cell)
+        onward = [c for c in options if c != enemy.previous]
+        if self.powered:
+            return max(options, key=lambda c: (self.distances[c], c in onward))
+        style = enemy.profile.strategy
+        if enemy.mode == EnemyState.SEARCH and cell == enemy.goal:
+            if style == Strategy.SWEEP:
+                enemy.sweeping = True
+            elif style in (Strategy.BURST, Strategy.SCOUT):
+                enemy.forget()
+        if enemy.seen is not None and not enemy.sweeping:
+            goal = enemy.goal or enemy.seen
+            if enemy.mode == EnemyState.CHASE and (
+                    enemy.seen == cell or enemy.seen in options):
+                goal = enemy.seen
+            if cell == goal:
+                return cell
+            paths = self.routes_to(goal)
+            if enemy.mode == EnemyState.SEARCH and enemy.trail:
+                return min(options, key=lambda c: (
+                    paths[c], c not in onward, enemy.trail.count(c)))
+            return min(options, key=lambda c: (paths[c], c not in onward))
+
+        choices = onward or list(options)
+        if enemy.profile == STANDARD:
+            return self.patrol.choice(choices)
+        trail = enemy.trail
+        ranked = patrol_exits(cell, choices, trail)
+        if enemy.sweeping and enemy.seen is not None:
+            distances = self.routes_to(enemy.seen)
+            region = {c for c, d in distances.items() if d <= 3}
+            step = frontier(self.maze, cell, ranked, trail, region)
+            if step is not None:
+                return step
+            enemy.forget()
+
+        if style == Strategy.SWEEP:
+            straight = enemy.body.facing.from_cell(cell)
+            if straight in ranked and straight not in trail:
+                return straight
+            if ranked[0] in trail:
+                step = frontier(self.maze, cell, ranked, trail)
+                if step is not None:
+                    return step
+            return ranked[0]
+        if style == Strategy.SCOUT:
+            return ranked[0]
+        best = trail.count(ranked[0])
+        ties = [c for c in ranked if trail.count(c) == best]
+        return self.patrol.choice(ties)
 
     def attack_tick(self, enemy: Enemy, dt: float) -> Mark | None:
         """Advance a warned attack and traverse legal charge steps only."""
@@ -483,14 +635,14 @@ class Engine:
             if self.time < enemy.warning_until:
                 return EnemyState.WARNING
             return EnemyState.ATTACK
-        if self.time < enemy.ready_at:
-            return EnemyState.COOLDOWN
-        return EnemyState.CHASE
+        if enemy.mode is EnemyState.FRIGHTENED:
+            return EnemyState.WANDER
+        return enemy.mode
 
     def snapshot(self) -> Snapshot:
         """Copy all renderer-relevant state into immutable values."""
         actors = tuple(ActorView(*enemy.body.position, enemy.body.facing,
-                                 self.enemy_state(enemy))
+                                 self.enemy_state(enemy), enemy.sight)
                        for enemy in self.enemies)
         cheats = tuple(name for name, value in (
             ("SAFE", self.safe), ("FREEZE", self.freeze), ("FAST", self.fast)

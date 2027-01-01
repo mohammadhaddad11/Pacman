@@ -437,3 +437,59 @@ Five seconds after enabling cheats or the latest numeric press, the panel slides
 ### Engraved wall rune preview
 
 Classic 1 uses six amber engravings in reference order on existing HD caps. Classic 2 restores the original framed moon. Matched 1920x1080 gameplay captures in artifacts/hud/{diamonds,carved}-{1,2}.png showed zero differences outside the six Classic 1 sockets and zero differences anywhere in Classic 2. Drawing preserved both snapshots. Seven Classic app tests, Flake8 and standard Mypy passed. Pending visual approval.
+
+## Classic Level 3 — Whisperwood visual review
+
+Registered the 13×8 forest scene at (197, 190) with 110×74 cells and sprite pitch 124. The installed mazegenerator 2.1.0 supplied two different live layouts through the existing MazeGenerator(perfect=False) adapter. The first capture exposed excessive and clipped carvings. Limited them to five complete straight caps and retained the eye diamonds on turns. The final 1920×1080 application capture after 95 updates is artifacts/screenshots/whisperwood.png. Drawing preserved the engine snapshot. Flake8 and mandatory Mypy passed (65 files), as did all seven Classic app tests. No changes to the first two theme entries or their assets. Awaiting visual approval before a local commit.
+
+### Whisperwood eye refinement
+
+The new 1706×922 transparent ImageGen source in experiments/visual_target/whisperwood/emerald-eye.png was downsampled offline into the existing diamond centers. Comparing the previous atlas found changes confined to the 54 eye regions. Matched 1920×1080 gameplay captures (artifacts/screenshots/eye-before.png and whisperwood-eye.png) with test RNG seed 302 differed only at seven eye locations. No runtime code changes. Awaiting approval.
+
+### Whisperwood plain stone
+
+Removed the entire green diamond, including its gold frame and leaves. Restored plain adjacent stone in all 54 atlas slots. The other five forest engravings remain. Matched 1920×1080 gameplay capture in artifacts/screenshots/whisperwood-plain.png.
+
+## Classic Level 4 — Duskwood Hollow
+
+Captured artifacts/screenshots/duskwood-hollow.png at 1920×1080 after transitioning from the rendered third stage and running 95 updates on a random 13×8 maze. The application displayed LV 04 and 40 points. Drawing preserved the engine snapshot. Only campaign slot 4 changed in this step. Its scene settings match Level 3 except for the two art paths. The Whisperwood asset hashes stayed unchanged. Atlas differences were confined to the 54 diamond regions. Reused the audited image-buffer operations without additional runtime graphics calls. Flake8, mandatory Mypy (65 files) and seven Classic app tests passed. Uncommitted pending visual approval.
+
+Level 4 revision — Removed the four-leaf wall diamonds by sharing the plain Whisperwood stone atlas. The five engravings and Duskwood scenery remain. Captured artifacts/screenshots/duskwood-plain.png at 1920×1080.
+
+## Classic 5 and 6 — Crystalfall Cavern and Emberdeep Mine
+
+Used the existing assigned generator with test RNG seed 563 for repeatable captures. Native Windows Pygame CE 2.5.9 displayed both stages fullscreen at 1920×1080 and windowed at the minimum 960×600 via F11. Verified the configured 13×8 and 15×9 grids, four corner powers, immutable snapshots across presentation changes, unchanged campaign entries outside 5 and 6 and all wall rectangles within (197,190,1430,592). Initial mine walls partly covered gems. Corrected the atlas face depth and cap registration and inspected the new captures. The 87-update gameplay frames are artifacts/screenshots/crystalfall.png and artifacts/screenshots/emberdeep.png. Flake8 passed, mandatory Mypy passed on 65 files and 49 tests passed across Classic app, engine, cheats and assigned maze. No commit pending visual approval.
+
+## Classic 7 and 8 — Sunspire Temple and Falcon Dunes
+
+Used the two 15×9 campaign slots and verified the rest of the manifest was unchanged. Registered separate plates and wall atlases. Revised the wave design after inspection to span two horizontal stones. Native Windows Pygame CE captures after 87 updates per stage are artifacts/screenshots/sunspire.png and artifacts/screenshots/falcon.png. The capture harness used test RNG seed 783 with the assigned generator. Verified 1920×1080 fullscreen, 960×600 minimum, F11 round trips without snapshot changes, four corner powers and wall rectangles within (197,190,1430,592). Flake8 and mandatory Mypy passed on the final code (65 files checked by Mypy). All 49 selected Classic app, engine, cheat and assigned maze tests passed. No commit pending visual approval.
+
+## Classic 9 and 10 — Ravenhold Keep and Crownfall Throne
+
+Native Windows Pygame CE captures after 87 updates per stage are artifacts/screenshots/ravenhold.png and artifacts/screenshots/crownfall.png (test RNG seed 910). Initial random cap assignment omitted the wall crowns. Selecting full turns near four compass points gave four emblems per stage for seeds 910, 122, 235 and 749. Adjusted the throne scenery to clear the timer. Verified native fullscreen 1920×1080, 960×600 minimum, F11 snapshot preservation, 17×10 grids, all four corner powers, wall bounds and unchanged manifest entries 1–8. Flake8 passed, Mypy passed on 65 files and all 49 selected Classic app, engine, cheat and assigned maze tests passed. Awaiting visual approval before committing.
+
+## Classic ornament review — all ten stages
+
+Captured old and new native Windows Pygame CE gameplay, using test RNG seed 7391 and 65 updates per stage. The local gallery is artifacts/ornaments/index.html. The comparison sheets use 3× nearest-neighbor gameplay crops. All 40 frames had the requested 1920×1080 or 960×600 dimensions. Matched wall coordinates, profiles and clip sizes across captures. Verified F11 round trips, frozen snapshots, corner powers and cap containment. A first-pass fringe on the engraving lip was corrected before recapture.
+
+Each stage had 5, 5, 7, 7, 7, 9, 9, 9, 13 or 13 of each ornament type respectively. Across all ten scenes, 168 decorated tiles stayed within the opaque top surface for the reviewed seed. Level 7 fits the 401×402 sun to 22×22 before the contact shadow. At minimum size the smallest emblems occupy about ten pixels of height, limiting fine detail. Flake8 passed, Mypy passed on 67 files and 54 targeted tests passed, including pixel containment, density, cache reuse and modular fallback. Uncommitted pending visual review.
+
+### Enemy perception preview
+
+Shared simulation uses seeded patrol, directional wall-tested sight, 10% chase acceleration and up to two seconds of last-seen cell search. Super Gum and corner respawns take priority. Classic 1 keeps green slime and red brute, adding fire slime and obsidian guard. Classic 2 uses Nightwing, Frostwing, Bone Sentinel and Hex Wraith. New concept-derived poses have two frames per facing with mirrored left views. Classic 3–10 retain their existing visuals.
+
+92 pytest tests passed. Makefile Flake8 and Mypy commands passed. Manual checks covered Tab gating, key repeat, score exclusion and frozen memory expiry. Captured artifacts/enemy-{1,2}.png at 1920×1080 and enemy-ai.mp4 at 1280×720, 24 fps for 14 seconds. Existing generator warns that 11×7 cannot fit its 42 motif. Visual approval pending, no commit.
+
+### Vision UI review
+
+Replaced sparse floor samples with translucent, wall-clipped teal and amber polygons. TAB controls Vision in Classic Cheat Mode and uses the shared toast and toolbar. Checked Pacman.pdf sections 6.1, 6.3 and 6.5. No changes to movement, frightened rules or corner returns. 94 tests passed including sight, rendered colors, wall clipping, Tab repeat and F3 exit. Flake8 and standard Mypy passed. Checked 960×600, 1360×768 and 1920×1080 and native Windows F11 round trip. Captured artifacts/vision-{patrol,pursuit,moon}.png and vision-demo.mp4 (336 frames, 14 s). Pending visual approval, uncommitted.
+
+### Classic 1–2 enemy personalities
+
+Implemented eight profiles and a shared observation, forecast and route pipeline. Only the first two Classic difficulty records are active. See [tuning and paired simulation results](enemy_ai.md). All 101 tests passed, Flake8 and standard Mypy passed. The two 12-second 24 fps previews under artifacts/personality-{1,2}.mp4 use scripted legal turns, invincibility and Tab vision. Initial fixed maze and seeded second generation use the existing wheel. Screenshots are 1920×1080. Human balance review and approval pending. No commit.
+
+### Navigation review
+
+Classic 1–2 use bounded departure memory, cycle detection and fresh corridor selection. See docs/enemy_ai.md. On 16 paired 60-second Classic 2 runs (level RNG seeds 99–114, walk seeds 28–43, invincibility), mean warrior arrivals revisiting a cell in the prior 12 steps fell from 35 to 16.25. Mean distinct cells rose from 59.13 to 60.56. Repeated suffixes of length 2–12 across all states fell from 64 to 1. These counts include legitimate retracing. No change to sight, profiles, difficulty or drawing.
+
+110 tests passed, including six generated seeds, loop exits, search exhaustion, dead ends, hidden movement and tactical priority. Flake8 and standard Mypy passed. Decoded samples from artifacts/skeleton-navigation-60s.mp4 (1280×720, 1440 frames at 24 fps). The preview uses seeded legal turns, Vision and invincibility. Pending approval. No commit.

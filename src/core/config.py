@@ -32,6 +32,8 @@ class Config:
     enable_enemy_abilities: bool = True
     maze_source: str = "external"
     highscore_filename: Path = Path("highscores.json")
+    enemy_fov: int = 120
+    enemy_range: int = 3
 
 
 def load(path: Path, warn: Callable[[str], None]) -> Config:
@@ -101,4 +103,8 @@ def load(path: Path, warn: Callable[[str], None]) -> Config:
         flag("cheat_mode", False), flag("enable_traps", True),
         flag("enable_enemy_abilities", True), str(source),
         path.parent / filename,
+        integer(data, "enemy_fov", 120, 1, 360)
+        if "enemy_fov" in data else 120,
+        integer(data, "enemy_range", 3, 1, 27)
+        if "enemy_range" in data else 3,
     )

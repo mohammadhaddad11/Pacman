@@ -110,6 +110,7 @@ class Application:
                 self.engine = Engine(self.config, source, policies)
             else:
                 self.engine = Engine(self.config, source)
+                self.moss_court.sight_config = None
         except (MazeError, OSError, ValueError, pygame.error) as error:
             self.fail(error)
             return
@@ -161,7 +162,8 @@ class Application:
                      or self.page is Page.SETTINGS
                      or (self.page is Page.GAME and game is not None
                          and game.phase in (Phase.PLAY, Phase.PAUSE)
-                         and (key == self.cheat_key or key in SHORTCUTS)))
+                         and (key in (self.cheat_key, pygame.K_TAB)
+                              or key in SHORTCUTS)))
         if self.held.get(key) or (protected and key in self.held):
             return
         self.held[key] = protected
@@ -250,12 +252,24 @@ class Application:
         if key == self.cheat_key and game.phase in (Phase.PLAY, Phase.PAUSE):
             self.level_pick = False
             game.toggle_cheat_mode()
+            self.moss_court.sight_config = None
             self.panel_activity = perf_counter()
             self.panel_from = 0
             state = "enabled" if game.cheat_enabled else "disabled"
             self.cheat_feedback(f"Cheat Mode {state}")
             return
         if game.phase is Phase.PLAY:
+            if (game.cheat_enabled and self.mode == "Classic"
+                    and key == pygame.K_TAB):
+                game.assisted = True
+                court = self.moss_court
+                court.sight_config = (None if court.sight_config
+                                      else self.config)
+                self.panel_from = self.panel_offset(perf_counter())
+                self.panel_activity = perf_counter()
+                self.cheat_feedback("Vision on" if court.sight_config
+                                    else "Vision off", 10)
+                return
             if game.cheat_enabled and key in SHORTCUT_NUMBER:
                 now = perf_counter()
                 self.panel_from = self.panel_offset(now)
@@ -379,7 +393,7 @@ class Application:
                 f"Current activation key   {key_label(self.cheat_key)}",
                 "1  Invincibility       2  Skip level       3  Freeze enemies",
                 "4  Extra life     5  Double speed     6  Activate Super Gum",
-                "7  Freeze timer    8  Restart level    0  Reset cheats",
+                "7 Timer   8 Restart   0 Reset cheats   TAB Vision (Classic)",
                 "9  Pick levels with 1-9 or 0 for 10 until you press Esc.",
                 "Using a cheat makes the run permanently unranked.",
             )
@@ -421,9 +435,12 @@ class Application:
         if self.level_pick:
             if not use_court:
                 message = "Pick level 1-9     0 = Level 10     Esc exits"
-            flash = 9
+            if flash != 10:
+                flash = 9
         footer = None if game.cheat_enabled else message
         if use_court:
+            if not game.cheat_enabled:
+                self.moss_court.sight_config = None
             ui.court(screen, view, self.moss_court, self.config.power_seconds)
             if self.visual_dev:
                 ui.caption(screen, "UNRANKED PREVIEW",
@@ -437,6 +454,7 @@ class Application:
             binding = key_label(self.cheat_key)
             if use_court:
                 toggles[6] = view.power > 0
+                toggles[10] = self.moss_court.sight_config is not None
                 ui.cheat_strip(screen, binding, toggles, flash,
                                self.level_pick, slide)
             else:

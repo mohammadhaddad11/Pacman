@@ -21,6 +21,8 @@ from app.woodland_background import WoodlandBackground
 from app.moss_animation import (
     ELEMENTS, HOP_FRAMES, Particles, breathe, hop,
 )
+from core.config import Config
+from app.vision import draw_vision
 from core.engine import ActorView, EnemyState, Phase, Snapshot
 from core.maze import Cell, Direction, Maze
 
@@ -69,6 +71,7 @@ class MossCourt:
 
     paved_backdrop = False
     actor_scales: tuple[float, ...] = ()
+    sight_config: Config | None = None
     centered_gems = False
     sprite_pitch = 0
     tileset = "moss"
@@ -95,6 +98,7 @@ class MossCourt:
         self.lighting = self.settings.lighting
         self.contacts: dict[str, pygame.Surface] = {}
         self.lit_stone: dict[tuple[str, int, int], pygame.Surface] = {}
+        self.decorated: dict[tuple[str, int, int], pygame.Surface] = {}
         self.light_key: LightKey | None = None
         self.backgrounds: dict[bool, WoodlandBackground] = {}
         self.boundary: BoundaryKit | None = None
@@ -314,6 +318,7 @@ class MossCourt:
         self.lit_stone.clear()
         shaded = settings.ambient and settings.brightness < 1
         if light is None and not shaded:
+            self.lit_stone.update(self.decorated)
             return
         bases: dict[str, pygame.Surface] = {}
         lights = []
@@ -324,11 +329,16 @@ class MossCourt:
             if not key.startswith(("wall", "boundary_")) and key != "arch":
                 continue
             sx, sy, w, h, ax, ay = self.rects[key]
-            if key not in bases:
-                atlas = self.scenery_atlas(key)
-                bases[key] = atlas.subsurface((sx, sy, w, h)).copy()
-                ambient_shade(bases[key], settings)
-            bitmap = bases[key]
+            variant = self.decorated.get((key, x, y))
+            if variant is not None:
+                bitmap = variant.copy()
+                ambient_shade(bitmap, settings)
+            else:
+                if key not in bases:
+                    atlas = self.scenery_atlas(key)
+                    bases[key] = atlas.subsurface((sx, sy, w, h)).copy()
+                    ambient_shade(bases[key], settings)
+                bitmap = bases[key]
             if light is not None and not key.startswith("boundary_gate"):
                 target = pygame.Rect(x-ax, y-ay, w, h)
                 hits = [(lx, ly) for lx, ly, rect in lights
@@ -403,6 +413,9 @@ class MossCourt:
         t = self.clock
         self.particles.expire(t)
         self.atmosphere(self.frame)
+        if self.sight_config:
+            draw_vision(self.frame, view, self.sight_config,
+                        self.x, self.y, self.size, self.height)
         entries = []
         for d, key, x, y in self.scenery:
             if key in ("fire", "boundary_torch") and (
@@ -467,6 +480,21 @@ class MossCourt:
             if slot == len(view.enemies):
                 shadow = "player"
                 key = f"player{1 if view.power else 2}{pose}"
+            elif "turn00" in self.actor_variants[slot][1]:
+                flying = view.level == 2 and slot != 1
+                shadow = "brute" if slot % 2 else "hop0"
+                if flying:
+                    rate = 4 if slot == 3 else 10
+                    wave = sin(t*rate+slot)
+                    pose = pose[0]+str(int(wave > 0))
+                    y -= round(self.sprite_size*(.11+.035*wave))
+                elif slot == 2:
+                    phase = (actor.row+actor.col) % 1
+                    y -= round(self.sprite_size*.128*hop(phase))
+                else:
+                    y -= round(self.sprite_size*.024 *
+                               abs(sin((actor.row+actor.col)*6.283)))
+                key = "turn"+pose
             elif slot % 2:
                 shadow = "brute"
                 key = "brute"+pose

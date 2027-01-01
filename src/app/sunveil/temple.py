@@ -5,6 +5,7 @@ from random import Random
 import pygame
 
 from app.classic_themes import classic_theme
+from app.enemy_art import ROSTERS, poses
 from app.graphics import RGB, UI_ART, image
 from app.moss_lighting import centered, ellipse
 from app.moss_court import FOOTER_HEIGHT, HUD_HEIGHT, MossCourt
@@ -16,6 +17,7 @@ from app.sunveil.court import ROOT, TURNS, Point, SunveilCourt, scene_image
 from app.sunveil.light import draw_water
 from app.sunveil.margins import extend
 from app.sunveil.open_court import distribute
+from app.sunveil.ornaments import decorate
 
 # Rectangles in the playfield, excluding the HUD.
 CASCADES = ((297, 55, 186, 197), (1438, 45, 187, 205),
@@ -41,7 +43,8 @@ def courses(nodes: dict[Point, int]) -> dict[Point, int]:
                           for b in nearby)]
         if mask & S or n in (15, 17, 19) or n not in choices:
             stones[x, y] = rng.choice(choices or list(range(7)))
-    return stones
+    # Skip legacy inlays without changing the seeded plain courses.
+    return {p: n+1 if n in (15, 17, 19) else n for p, n in stones.items()}
 
 
 class TempleCourt(SunveilCourt):
@@ -113,9 +116,12 @@ class TempleCourt(SunveilCourt):
             return
         scene = self.theme['scene']
         self.page_file = ROOT/scene['walls']
+        self.wall_rise = scene.get('wall_rise', 31)
+        clip = scene.get('wall_clip')
+        self.wall_clip = pygame.Rect(clip) if clip else None
         self.shade_file = ROOT/scene['contact']
         self.plate = scene_image(ROOT/scene['background'])
-        self.ground.blit(self.plate, (0, 0))
+        self.ground.blit(self.plate, (0, -scene.get('overscan_top', 0)))
         # Keep the approved basin highlights stationary in the ground cache.
         if 'water' in self.effects:
             self.flow = image(ROOT/scene['flow']).convert()
@@ -131,21 +137,11 @@ class TempleCourt(SunveilCourt):
     def prepare_exterior(self, maze: Maze) -> None:
         """Seat filtered inlays on plain caps before static lighting."""
         super().prepare_exterior(maze)
-        if not self.hd or self.level > 2:
-            return
-        if self.level == 2:
-            art = image(UI_ART/'inlay-moon.png')
-            inset = pygame.transform.smoothscale(art, (64, 44))
-        pitch = self.size//2
-        for profile in range(16):
-            top = profile*70
-            for col in (15, 17, 19):
-                left = col*pitch
-                self.interior.fill((0, 0, 0, 0), (left, top, pitch, 42))
-                self.interior.blit(self.interior, (left, top),
-                                   ((col+1)*pitch, top, pitch, 42))
-                if self.level == 2:
-                    self.interior.blit(inset, (left, top), (0, 2, 64, 42))
+        self.decorated.clear()
+        self.ornaments: dict[Point, str] = {}
+        style = self.theme.get('ornaments')
+        if style and self.decorations:
+            self.ornaments = decorate(self, style)
 
     def prepare(self, maze: Maze, bounds: tuple[int, int]) -> None:
         """Cache small soft stamps at the active projection's scale."""
@@ -182,6 +178,14 @@ class TempleCourt(SunveilCourt):
             player *= hero
             brute *= enemy
             slime *= enemy
+        for slot, row in ROSTERS.get(self.level, {}).items():
+            frames = self.actor_variants[slot][1]
+            h = frames['brute00'][3]
+            if row == 0:
+                h = round(frames[self.elements[1]+'0'][3]*1.24)
+            elif row in (2, 3):
+                h = round(h*.49)
+            self.actor_variants[slot] = poses(row, h)
         self.feet = {
             name: ellipse(round(unit*width), round(self.height*.12),
                           (13, 8, 6), strength)
@@ -221,7 +225,18 @@ class TempleCourt(SunveilCourt):
         """Cache the scenery outside the unchanged projection."""
         size = screen.get_size()
         if self.margin is None or self.margin.get_size() != size:
-            if self.hd:
+            scene = self.theme.get('scene')
+            top = scene.get('overscan_top', 0) if scene else 0
+            if self.hd and top:
+                # Continue the canopy and roots under the native HUD.
+                scale = rect.width/self.plate.get_width()
+                height = round(self.plate.get_height()*scale)
+                self.margin = pygame.Surface(size).convert()
+                self.margin.fill((14, 19, 10))
+                self.margin.blit(pygame.transform.smoothscale(
+                    self.plate, (rect.width, height)),
+                    (rect.x, rect.top-round(top*scale)))
+            elif self.hd:
                 self.margin = extend(screen, rect, self.plate, self.level == 2)
             else:
                 self.margin = pygame.Surface(size).convert()
@@ -328,23 +343,3 @@ class TempleCourt(SunveilCourt):
                  settings.wall_shadows else self.floor)
         self.ground.blit(floor, (self.x, self.y))
         self.prepare_stone(None)
-        if self.level == 1:
-            self.carve_runes()
-
-    def carve_runes(self) -> None:
-        """Give repeated cap tiles distinct marks in screen reading order."""
-        runes = image(UI_ART/'wall-runes.png')
-        pitch = self.size//2
-        offset = 0
-        for _, key, x, y in sorted(self.scenery, key=lambda e: (e[3], e[2])):
-            if not key.startswith('wall_stone_'):
-                continue
-            sx, sy, w, h = self.rects[key][:4]
-            if sx//pitch not in (15, 17, 19):
-                continue
-            stone = self.lit_stone.get((key, x, y))
-            if stone is None:
-                stone = self.interior.subsurface((sx, sy, w, h)).copy()
-                self.lit_stone[key, x, y] = stone
-            stone.blit(runes, (0, 0), (offset, 0, 64, 42))
-            offset = (offset+64) % runes.get_width()

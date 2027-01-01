@@ -39,7 +39,7 @@ def icons() -> Image.Image:
     """Use the numeric shortcut as the column and active state as the row."""
     sheet = Image.new("RGBA", (920, 148))
     for row, color in enumerate(("#a4a8ae", "#f4ca71")):
-        for key in range(10):
+        for key in range(11):
             unit = ICON_SCALE
             tile = Image.new("RGBA", (20*unit, 20*unit))
             d = ImageDraw.Draw(tile)
@@ -96,12 +96,18 @@ def icons() -> Image.Image:
             elif key == 8:
                 path(3, 3, 3, 17)
                 solid(17, 3, 6, 10, 17, 17)
+            elif key == 10:
+                for sign in (-1, 1):
+                    arc = [(x, round(unit*(10+sign*6*(1-((x/unit-10)/9)**2))))
+                           for x in range(unit, 19*unit+1)]
+                    d.line(arc, color, stroke)
+                d.ellipse((7*unit, 7*unit, 13*unit, 13*unit), color)
             else:
                 for y in (4, 10, 16):
                     path(2, y, 5, y)
                     path(8, y, 18, y)
             sheet.paste(tile.resize((24, 24), Image.Resampling.LANCZOS),
-                        (key*24, row*24))
+                        ((288 if key == 10 else key*24), row*24))
     track = Image.new("RGBA", (112*S, 24*S))
     pen = ImageDraw.Draw(track)
     pen.rounded_rectangle((0, 0, 112*S-1, 14*S-1), 7*S, "#271f17")

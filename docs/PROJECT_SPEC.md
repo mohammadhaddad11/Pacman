@@ -34,3 +34,31 @@ M4 is paused for an independently runnable 7 × 7 visual target. The study has b
 ## Approved single-level pilot
 
 Moss Court is the approved visual foundation. Apply it to Classic stage one for review. Build wall sockets from generated maze edges and read gameplay only from immutable snapshots. Select player2.png for normal play and player1.png during existing Super Gum power. Expansion beyond this pilot requires separate approval.
+
+## Classic Level 3 visual review
+
+Whisperwood uses a generated 13×8 maze and the shared Classic camera, actor scales and HUD. Keep the forest scenery independent of topology. Keep the engraved forest motifs and leave the former diamond caps plain. Levels 1 and 2 retain their approved presentation.
+
+## Classic Level 4 visual review
+
+Duskwood Hollow shares Whisperwood's 13×8 projection, exterior margins, wall geometry, character scales and five forest engravings. Use darker woodland scenery with owl guardians and a lantern-lit gate. Keep the wall turns plain without diamond ornaments.
+
+## Classic Levels 5 and 6 visual review
+
+Crystalfall Cavern uses a 13×8 live maze, a crystal waterfall surround and framed amethyst ornaments. Emberdeep Mine uses a 15×9 live maze, a timbered railway surround and copper crossed pickaxes. Both retain the 1430×592 visible field, shared camera, sprites, four corner powers, HUD and game rules. Review native 1920×1080 captures before committing.
+
+## Classic Levels 7 and 8 visual review
+
+Use the stage numbers on the supplied desert concepts. Stage 7 features the sun temple, lions and stepped carvings. Stage 8 features the twilight ruins, falcons, wind emblems and wave carvings. Both use the existing 15×9 campaign grid, Level 6 registration and shared gameplay systems. Provide native 1920×1080 captures for approval before committing.
+
+## Classic Levels 9 and 10 visual review
+
+The storm fortress is Level 9. Reserve the dragon guardians, royal banners and crown throne for Level 10. Keep the existing generated 17×10 boards, four corner powers and shared Classic HUD and controls. Review real 1920×1080 gameplay captures before committing.
+
+## Classic ornament review
+
+Use the approved relief designs across all ten Classic stages. The four golden leaves on Level 3 occupy a carved quatrefoil without the earlier diamond. Target 5% crests and 5% engravings, keeping the original wall footprints, depth order, projection and game state. Validate 1920×1080 and 960×600 against gameplay baselines. See classic_themes.md for asset provenance and sizing.
+
+### Classic enemy personalities
+
+Classic 1 and 2 opt into separate personality and difficulty tables. Levels 3–10 have proposed progression values only and keep their existing AI until approved. Interceptors may use observed heading, remembered cells and legal maze paths. They cannot inspect buffered input or track an unseen player. See [enemy tuning](enemy_ai.md).

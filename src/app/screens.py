@@ -128,9 +128,10 @@ class Screens:
         """Fade the latest action as a single unit clear of the maze."""
         title, status = message, ""
         ink = "muted" if number == 0 else "mint"
-        if number in (None, 1, 3, 5, 6, 7):
+        if number in (None, 1, 3, 5, 6, 7, 10):
             title = {None: "Cheat Mode", 1: "Invincibility", 3: "Enemy Freeze",
-                     5: "2x Speed", 6: "Super Gum", 7: "Timer Freeze"}[number]
+                     5: "2x Speed", 6: "Super Gum", 7: "Timer Freeze",
+                     10: "Vision"}[number]
             off = message.endswith((" off", " disabled"))
             status = "Deactivated" if off else "Activated"
             ink = "muted" if off else "mint"
@@ -154,7 +155,7 @@ class Screens:
             toast.blit(self.indicators, (18, dst),
                        (920-width+18, src, width-18, half))
         icon = self.star if number is None else self.indicators.subsurface(
-            (number*24, 24, 24, 24))
+            (288 if number == 10 else number*24, 24, 24, 24))
         size = 24 if height == 36 else 16
         if size != 24:
             icon = pygame.transform.smoothscale(icon, (size, size))
@@ -175,31 +176,36 @@ class Screens:
         names = ("Reset", "Invincible", "Skip", "Freeze", "+Life",
                  "2x Speed", "Power", "Timer", "Restart", "Levels")
         extra = 144 if picking else 0
-        pitch = min(80, (w-extra-140)//10)
-        base = 120+10*pitch
-        left = min((w-920)//2, w-base-extra-10)
+        pitch = min(80, (w-extra-140)//11)
+        base = 120+11*pitch
+        left = (w-base-extra)//2
         y = h-92+slide
-        if not picking:
-            screen.blit(self.indicators, (left, y), (0, 76, 920, 72))
-        else:
-            # Extend the same translucent panel and reuse its divider.
-            edge = left+base
-            screen.blit(self.indicators, (left, y), (0, 76, base-16, 72))
-            screen.blit(self.indicators, (edge-16, y), (88, 76, extra, 72))
-            screen.blit(self.indicators, (edge+extra-16, y), (904, 76, 16, 72))
+        edge = left+base
+        # Preserve the panel's rounded ends and stretch only the flat center.
+        end = edge+extra
+        cut = min(base-16, 904)
+        screen.blit(self.indicators, (left, y), (0, 76, cut, 72))
+        if end-16 > left+cut:
+            screen.blit(self.indicators, (left+cut, y),
+                        (150, 76, end-16-left-cut, 72))
+        screen.blit(self.indicators, (end-16, y), (904, 76, 16, 72))
+        if picking:
             self.level_prompt(screen, edge, y)
         title = f"{binding} Cheats"
         self.caption(screen, title, left+52-self.hud.width(title, 14)//2,
                      y+28-round(16*slide/54), 14, "gold")
-        for number in range(10):
+        for number in range(11):
             x = left+112+pitch//2+number*pitch
             enabled = toggles.get(number, False)
             active = enabled or (number not in toggles and number == flash)
-            self.caption(screen, str(number), x-21, y+13, 17,
+            tab = number == 10
+            self.caption(screen, "TAB" if tab else str(number),
+                         x-26 if tab else x-21, y+13, 14 if tab else 17,
                          "gold" if enabled else "muted")
-            screen.blit(self.indicators, (x-5, y+11),
-                        (number*24, 24 if active else 0, 24, 24))
-            label = names[number]
+            screen.blit(self.indicators, (x+4 if tab else x-5, y+11),
+                        (288 if tab else number*24,
+                         24 if active else 0, 24, 24))
+            label = "Vision" if tab else names[number]
             self.caption(screen, label, x-self.hud.width(label, 14)//2,
                          y+38, 14, "gold" if active else "ivory")
             if enabled:
